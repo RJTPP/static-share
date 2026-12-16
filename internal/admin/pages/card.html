@@ -20,7 +20,12 @@
 <p class="hint">The link stays the same. The current files stay live until the new ones are ready.</p><button>Replace files</button></form>
 <form method="post" action="{{$action}}check"><button>Check files for problems</button></form></section>
 
+<section><h2>Who can open it</h2>
+<p>Now: {{if not .Card.Gate}}anyone with the link.{{else if eq .Who "password"}}anyone with the password.{{else}}anyone who can answer “{{.Card.Gate.Prompt}}”.{{end}}</p>
+<details><summary>Change</summary><form method="post" action="{{$action}}settings"><input type="hidden" name="change" value="gate">{{template "who" .}}<button>Save</button></form></details></section>
+
 <section><h2>Readable link</h2>
+{{if and .Card.Alias (not .Card.Gate)}}<p class="hint">A readable link is easier to guess than a random one. Add a password or a question if you want an extra check.</p>{{end}}
 <form method="post" action="{{$action}}settings"><input type="hidden" name="change" value="alias">
 <label>{{.Base}} <input name="alias" maxlength="60" value="{{.Card.Alias}}" placeholder="happy-birthday" autocapitalize="none" spellcheck="false"></label>
 <p class="hint">Leave it empty to remove it. Anyone who already has the permanent link can still open the card.</p><button>Save</button></form></section>
@@ -36,7 +41,7 @@
 
 <section><h2>If the link reached the wrong person</h2>
 <details><summary>Make a new link</summary><form method="post" action="{{$action}}new-link">
-<p>The current link stops working at once for everyone. Send the new one to the people who should have it. Someone who already opened the card may have kept a copy.</p>
+<p>The current link stops working at once for everyone. Send the new one to the people who should have it. Someone who already opened the card may have kept a copy.{{if .Card.Gate}} If the wrong person also knows the answer, change it as well.{{end}}</p>
 {{if .Card.Alias}}<label class="check"><input type="checkbox" name="drop-alias" value="yes" checked> Also remove the readable link <strong>{{.Card.Alias}}</strong>. If you keep it, anyone who knows it can still open the card.</label>{{end}}
 <button>Make a new link</button></form></details></section>
 

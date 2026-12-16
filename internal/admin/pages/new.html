@@ -6,6 +6,7 @@
 <label>Name <input name="name" maxlength="100" value="{{with .Form}}{{.Get "name"}}{{end}}" placeholder="Birthday card">
 <span class="hint">Only you see this.</span></label>
 <label>Readable link (optional) <input name="alias" maxlength="60" value="{{with .Form}}{{.Get "alias"}}{{end}}" placeholder="happy-birthday" autocapitalize="none" spellcheck="false">
-<span class="hint">Makes a link such as {{.Base}}happy-birthday. Without one, the link is random and hard to guess.</span></label>
+<span class="hint">Makes a link such as {{.Base}}happy-birthday. Without one, the link is random and hard to guess. If you use one, a password or question is a good idea.</span></label>
+{{template "who" .}}
 <button>Create card</button>
 </form>{{end}}

@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
+	"static-share/internal/auth"
 	"static-share/internal/config"
 	"static-share/internal/store"
 	"static-share/internal/web"
@@ -15,13 +17,18 @@ import (
 
 // Handler answers requests from visitors.
 type Handler struct {
-	cfg   *config.Config
-	cards *store.Reader
+	cfg        *config.Config
+	cards      *store.Reader
+	perVisitor *auth.Limiter // wrong answers by one visitor on one card
+	perCard    *auth.Limiter // wrong answers on one card
 }
 
 // New makes the visitor side of the app.
 func New(cfg *config.Config, cards *store.Reader) *Handler {
-	return &Handler{cfg: cfg, cards: cards}
+	return &Handler{
+		cfg: cfg, cards: cards,
+		perVisitor: auth.NewLimiter(10, 15*time.Minute), perCard: auth.NewLimiter(100, time.Hour),
+	}
 }
 
 // ServeHTTP does its own routing, because http.ServeMux redirects unusual paths and those belong
@@ -33,6 +40,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok\n"))
 	case strings.HasPrefix(r.URL.Path, "/s/"):
 		h.card(w, r)
+	case strings.HasPrefix(r.URL.Path, "/unlock/"):
+		h.unlock(w, r)
 	default:
 		h.rootLink(w, r)
 	}
@@ -62,8 +71,8 @@ func (h *Handler) card(w http.ResponseWriter, r *http.Request) {
 		redirect(w, r, card.Token, rest)
 		return
 	}
-	if card.Gate != nil { // the gate is not built yet, so a gated card stays closed
-		h.unavailable(w, nil)
+	if !h.unlocked(r, card) {
+		h.gate(w, card, http.StatusForbidden, "")
 		return
 	}
 	// A card must not keep running from a visitor's browser after it is replaced or turned off.

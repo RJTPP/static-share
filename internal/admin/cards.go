@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode"
 
+	"static-share/internal/auth"
 	"static-share/internal/check"
 	"static-share/internal/store"
 )
@@ -35,7 +36,7 @@ func (h *Handler) newPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) newView() view {
-	return view{"MaxMB": h.cfg.MaxUpload >> 20, "Base": h.cfg.ShareURL.String() + "/s/"}
+	return view{"MaxMB": h.cfg.MaxUpload >> 20, "Base": h.cfg.ShareURL.String() + "/s/", "Who": "anyone", "Question": ""}
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
@@ -48,9 +49,16 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		err = h.aliasFree(up.Alias)
 	}
 	if err == nil {
+		up.Gate, err = readGate(form)
+	}
+	if err == nil {
 		err = h.checkUpload(w, r, up)
 	}
-	h.uploadFailed(w, r, up, err, "new", h.newView().with("Form", form))
+	v := h.newView().with("Form", form).with("Question", form.Get("question"))
+	if who := form.Get("who"); who != "" {
+		v["Who"] = who
+	}
+	h.uploadFailed(w, r, up, err, "new", v)
 }
 
 func (h *Handler) replace(w http.ResponseWriter, r *http.Request) {
@@ -290,7 +298,16 @@ func (h *Handler) recheck(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) cardView(c *store.Card) view {
-	return view{"Card": h.view(c), "MaxMB": h.cfg.MaxUpload >> 20, "Base": h.cfg.ShareURL.String() + "/s/"}
+	who, question := "anyone", ""
+	if c.Gate != nil && c.Gate.Prompt == store.PasswordPrompt {
+		who = "password"
+	} else if c.Gate != nil {
+		who, question = "question", c.Gate.Prompt
+	}
+	return view{
+		"Card": h.view(c), "MaxMB": h.cfg.MaxUpload >> 20, "Base": h.cfg.ShareURL.String() + "/s/",
+		"Who": who, "Question": question,
+	}
 }
 
 func (h *Handler) cardPage(w http.ResponseWriter, r *http.Request) {
@@ -327,6 +344,11 @@ func (h *Handler) changeCard(w http.ResponseWriter, r *http.Request) {
 			err = userError(fmt.Sprintf("Another card, “%s”, uses that readable link.", taken.Card.Name))
 		} else if errors.Is(err, store.ErrBadAlias) {
 			err = badAlias
+		}
+	case "gate":
+		var gate *store.Gate
+		if gate, err = readGate(form); err == nil {
+			done, err = "gate", h.cards.SetGate(id, gate)
 		}
 	case "on":
 		done, err = "on", h.cards.SetEnabled(id, true)
@@ -375,6 +397,32 @@ func (h *Handler) deleteCard(w http.ResponseWriter, r *http.Request) {
 	h.done(w, r, "/?done=deleted")
 }
 
+// readGate reads the choice of who can open a card. It returns nil for anyone with the link.
+func readGate(form formValues) (*store.Gate, error) {
+	var prompt, answer string
+	switch form.Get("who") {
+	case "", "anyone":
+		return nil, nil
+	case "password":
+		prompt, answer = store.PasswordPrompt, auth.CleanAnswer(form.Get("password"))
+		if answer == "" {
+			return nil, userError("Type the password that visitors need.")
+		}
+	case "question":
+		prompt, answer = cleanText(form.Get("question"), 200), auth.CleanAnswer(form.Get("answer"))
+		if prompt == "" || answer == "" {
+			return nil, userError("Type both the question and its answer.")
+		}
+	default:
+		return nil, userError("Choose who can open the card.")
+	}
+	if len([]rune(answer)) > 200 {
+		return nil, userError("Use at most 200 characters for the password or answer.")
+	}
+	hash, err := auth.Hash(answer)
+	return &store.Gate{Prompt: prompt, AnswerHash: hash}, err
+}
+
 const badAlias = userError("A readable link needs 3 to 40 letters (a to z), numbers or hyphens, and cannot start or end with a hyphen.")
 
 func (h *Handler) aliasFree(alias string) error {
@@ -394,13 +442,15 @@ func (h *Handler) aliasFree(alias string) error {
 	return userError(fmt.Sprintf("Another card, “%s”, uses that readable link. Choose another, or leave it empty and move it later from the card's page.", card.Name))
 }
 
-// cleanName removes line breaks and other control characters, and limits the length.
-func cleanName(s string) string {
+func cleanName(s string) string { return cleanText(s, maxName) }
+
+// cleanText removes line breaks and other control characters, and limits the length.
+func cleanText(s string, limit int) string {
 	s = strings.Join(strings.FieldsFunc(strings.ToValidUTF8(s, ""), func(r rune) bool {
 		return unicode.IsSpace(r) || unicode.IsControl(r)
 	}), " ")
-	if r := []rune(s); len(r) > maxName {
-		s = string(r[:maxName])
+	if r := []rune(s); len(r) > limit {
+		s = string(r[:limit])
 	}
 	return s
 }

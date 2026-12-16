@@ -83,6 +83,7 @@ var notices = map[string]string{
 	"password": "Your password was changed. Other devices have been logged out.",
 	"saved":    "Saved.",
 	"replaced": "The new files are live. The link is the same.",
+	"gate":     "Saved. This applies to everyone from now on, including people who opened the card before.",
 	"on":       "The card is on. Its link works again.",
 	"off":      "The card is off. Its link shows “This page isn’t available”.",
 	"new-link": "The card has a new link. The old one no longer works.",

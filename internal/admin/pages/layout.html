@@ -28,6 +28,17 @@
 <progress max="100" value="0" hidden></progress>
 <p class="error" role="alert" data-error hidden></p>
 {{end}}
+{{define "who"}}
+<fieldset class="who"><legend>Who can open this card?</legend>
+<label class="check"><input type="radio" name="who" value="anyone"{{if eq .Who "anyone"}} checked{{end}}> Anyone with the link</label>
+<label class="check"><input type="radio" name="who" value="password"{{if eq .Who "password"}} checked{{end}}> Anyone with a password</label>
+<div class="for-password"><label>Password <input name="password" maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false"></label></div>
+<label class="check"><input type="radio" name="who" value="question"{{if eq .Who "question"}} checked{{end}}> Anyone who can answer a question</label>
+<div class="for-question"><label>Question <input name="question" maxlength="200" value="{{.Question}}" placeholder="Where did we first meet?"></label>
+<label>Answer <input name="answer" maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false"></label></div>
+<p class="hint">Capitals and extra spaces do not matter. Write the password or answer down: it cannot be shown again, only changed.</p>
+</fieldset>
+{{end}}
 {{define "link-buttons"}}
 <p class="buttons">
 <a class="button" href="{{.Link}}" target="_blank" rel="noopener noreferrer">Open card</a>

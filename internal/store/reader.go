@@ -41,6 +41,9 @@ type Gate struct {
 	AnswerHash string `json:"answerHash"`
 }
 
+// PasswordPrompt is the prompt of a gate that asks for a password.
+const PasswordPrompt = "Password"
+
 var (
 	idPattern    = regexp.MustCompile(`^[0-9a-f]{16}$`)
 	tokenPattern = regexp.MustCompile(`^[2-9A-HJ-NP-Za-km-z]{12}$`)

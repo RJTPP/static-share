@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"static-share/internal/auth"
 	"static-share/internal/config"
 	"static-share/internal/store"
 )
@@ -589,5 +590,41 @@ func TestPasswordChangedMeanwhile(t *testing.T) {
 	}
 	if _, err := b.h.owner.change(old, "another new password"); err == nil {
 		t.Error("the second change also succeeded")
+	}
+}
+
+func TestGateSettings(t *testing.T) {
+	b := loggedIn(t)
+	b.shows(b.get("/cards/new"), 200, "Who can open this card?")
+	b.shows(b.upload("/cards", "a.html", []byte("x"), "who", "password"), 422, "Type the password")
+	b.shows(b.upload("/cards", "a.html", []byte("x"), "who", "question", "question", "Where?"), 422, "both the question and its answer", "Where?")
+	b.shows(b.upload("/cards", "a.html", []byte("x"), "who", "somebody"), 422, "Choose who")
+	b.goesTo(b.upload("/cards", "a.html", []byte("x"), "who", "question", "question", "Where did\nwe meet?", "answer", " The PARK "), "/cards/.+")
+	card := b.cards()[0]
+	if card.Gate == nil || card.Gate.Prompt != "Where did we meet?" {
+		t.Fatalf("gate = %+v", card.Gate)
+	}
+	if ok, err := auth.Verify("the park", card.Gate.AnswerHash); !ok || err != nil {
+		t.Errorf("the answer does not match: %v", err)
+	}
+	base := "/cards/" + card.ID
+	b.shows(b.get(base), 200, "anyone who can answer “Where did we meet?”")
+	b.goesTo(b.post(base+"/settings", "change", "gate", "who", "password", "password", "Rosebud"), base+`\?done=gate`)
+	b.shows(b.get(base), 200, "anyone with the password.")
+	if page := b.get(base).Body.String(); strings.Contains(strings.ToLower(page), "rosebud") || strings.Contains(page, "scrypt") {
+		t.Error("the page shows the password")
+	}
+	b.goesTo(b.post(base+"/settings", "change", "gate", "who", "anyone"), base+`\?done=gate`)
+	if b.cards()[0].Gate != nil {
+		t.Error("the gate was not removed")
+	}
+
+	// The gate chosen with an upload must survive the Check page.
+	check := b.goesTo(b.upload("/cards", "a.zip", problemZip(t), "name", "Second", "who", "password", "password", "x"), "/uploads/.+")
+	b.goesTo(b.post(check+"/publish"), "/cards/.+")
+	for _, c := range b.cards() {
+		if c.Name == "Second" && c.Gate == nil {
+			t.Error("the card went live without its gate")
+		}
 	}
 }
