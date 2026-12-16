@@ -192,7 +192,7 @@ There is one owner and one password, with no username.
 - **First visit:** the admin shows a "Create your password" page, then logs the owner in. Once a password exists, that page is gone.
 - **Changing it:** on the Settings screen, with the current password.
 - **Forgotten:** run `forget-password` on the server, which deletes `data/admin/owner.json`. The next visit shows "Create your password" again, and the sites are untouched. There is no email reset, because that would need a mail service.
-- **Password:** at least 12 characters, hashed with scrypt.
+- **Password:** at least 8 characters, hashed with scrypt.
 - **Session:** a signed cookie that lasts 30 days. It is `HttpOnly`, `SameSite=Strict` and `Secure`, with the `__Host-` prefix so a site cannot overwrite it.
 - **Logging out** replaces the signing key, which logs out every device. Changing the password does the same.
 - **Limits:** 5 wrong passwords per address in 15 minutes.

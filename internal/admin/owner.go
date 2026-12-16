@@ -18,7 +18,7 @@ import (
 
 const (
 	ownerFile   = "admin/owner.json"
-	minPassword = 12
+	minPassword = 8
 	maxPassword = 200
 )
 
@@ -120,7 +120,7 @@ func ForgetPassword(dataDir string) error {
 func checkNewPassword(password, again string) error {
 	switch n := utf8.RuneCountInString(password); {
 	case n < minPassword:
-		return userError("Use at least 12 characters. A few random words work well.")
+		return userError("Use at least 8 characters. A few random words work well.")
 	case n > maxPassword:
 		return userError("Use at most 200 characters.")
 	case password != again:

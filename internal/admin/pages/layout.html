@@ -22,9 +22,9 @@
 {{define "error"}}{{with .Error}}<p class="rounded-md bg-miss px-5 py-3 font-semibold text-on-miss" role="alert">{{.}}</p>{{end}}{{end}}
 {{define "tile"}}<svg class="tone-{{if .Off}}off{{else}}{{.Tone}}{{end}} {{.Size}} shrink-0" viewBox="0 0 100 100" aria-hidden="true"><path fill="var(--tile)" d="M0 50C0 8 8 0 50 0s50 8 50 50-8 50-50 50S0 92 0 50z"/><text x="50" y="51" fill="var(--letter)" font-size="42" font-weight="750" text-anchor="middle" dominant-baseline="central">{{.Letter}}</text></svg>{{end}}
 {{define "new-password"}}
-<label class="label">New password <input class="input" type="password" name="password" autocomplete="new-password" minlength="12" maxlength="200" required aria-describedby="password-hint"></label>
-<label class="label">Type it again <input class="input" type="password" name="again" autocomplete="new-password" minlength="12" maxlength="200" required></label>
-<p id="password-hint" class="hint">At least 12 characters. A few random words work well.</p>
+<label class="label">New password <input class="input" type="password" name="password" autocomplete="new-password" minlength="8" maxlength="200" required aria-describedby="password-hint"></label>
+<label class="label">Type it again <input class="input" type="password" name="again" autocomplete="new-password" minlength="8" maxlength="200" required></label>
+<p id="password-hint" class="hint">At least 8 characters. A few random words work well.</p>
 {{end}}
 {{define "file"}}
 <label class="group grid cursor-pointer justify-items-center gap-1 rounded-md border-2 border-dashed border-edge bg-field p-6 text-center font-semibold has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-main data-over:border-main data-over:bg-soft" data-drop>

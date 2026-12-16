@@ -164,7 +164,7 @@ func TestSetup(t *testing.T) {
 		b.goesTo(b.get(path), "/setup")
 	}
 	b.shows(b.get("/setup"), 200, "Create your password")
-	b.shows(b.post("/setup", "password", "short", "again", "short"), 422, "at least 12")
+	b.shows(b.post("/setup", "password", "7 chars", "again", "7 chars"), 422, "at least 8")
 	b.shows(b.post("/setup", "password", password, "again", password+"x"), 422, "not the same")
 	b.goesTo(b.post("/setup", "password", password, "again", password), "/")
 	b.shows(b.get("/"), 200, "Show something off")
@@ -270,7 +270,7 @@ func TestPasswordChangeAndLogout(t *testing.T) {
 	b := loggedIn(t)
 	other := b.cookie
 	b.shows(b.post("/settings/password", "current", "wrong", "password", "a brand new password", "again", "a brand new password"), 422, "not right")
-	b.shows(b.post("/settings/password", "current", password, "password", "short", "again", "short"), 422, "at least 12")
+	b.shows(b.post("/settings/password", "current", password, "password", "7 chars", "again", "7 chars"), 422, "at least 8")
 	b.goesTo(b.post("/settings/password", "current", password, "password", "a brand new password", "again", "a brand new password"), `/settings\?done=password`)
 	b.shows(b.get("/settings?done=password"), 200, "was changed")
 
@@ -662,5 +662,14 @@ func TestTile(t *testing.T) {
 		if letter, tone := tile(name, "00112233445566aa"); letter != want || tone < 0 || tone >= tones {
 			t.Errorf("%q: %q, %d", name, letter, tone)
 		}
+	}
+}
+
+func TestShortestPassword(t *testing.T) {
+	if err := checkNewPassword("8 chars!", "8 chars!"); err != nil {
+		t.Errorf("8 characters: %v", err)
+	}
+	if checkNewPassword("7 chars", "7 chars") == nil {
+		t.Error("7 characters were accepted")
 	}
 }
