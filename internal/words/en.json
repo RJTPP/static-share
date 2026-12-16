@@ -522,6 +522,7 @@
     "addTitle": "Add a template",
     "drop": "Drop a template here, or",
     "limit": "ZIP, up to 20 MB",
+    "trust": "Only add templates from people you trust. They can run their own code.",
     "ai": "Let an AI make one",
     "aiText": "Paste these into any AI assistant and say what you want.",
     "aiCopy": "Copy instructions",

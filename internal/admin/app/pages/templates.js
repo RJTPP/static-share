@@ -74,7 +74,7 @@ actions.copyTemplate = (button) => {
 
 dialogs.addTemplate = () => ({
   title: t("template.addTitle"),
-  body: h`<div id="template-file">${area("template-zip", "templateFile", t("template.drop"), t("template.limit"), h`accept=".zip"`)}</div><div id="template-problem" role="alert"></div>
+  body: h`<div id="template-file">${area("template-zip", "templateFile", t("template.drop"), t("template.limit"), h`accept=".zip"`)}</div><div id="template-problem" role="alert"></div><p class="help">${t("template.trust")}</p>
 <section class="note good"><div class="row">${icon("star")}<div class="stack t grow"><h3>${t("template.ai")}</h3><p>${t("template.aiText")}</p></div></div><button class="btn sm" data-do="copyHelp">${icon("copy")}${t("template.aiCopy")}</button></section>
 <section class="split"><div class="stack t"><h3>${t("template.write")}</h3><p class="dim">${t("template.writeText")}</p></div><button class="btn soft" data-do="visit" data-to="/templates/new">${icon("edit")}${t("template.writeButton")}</button></section>`,
   foot: h`<button class="btn bare" data-do="close">${t("app.close")}</button>`,

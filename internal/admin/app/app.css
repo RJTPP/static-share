@@ -1847,7 +1847,7 @@ summary.line.top-line { grid-template-columns: 1fr auto; }
   transition: opacity .35s ease-out;
 }
 .fr iframe.on { opacity: 1; }
-#login-note:empty, #alias-taken:empty, #icon-m:empty { display: none; }
+#login-note:empty, #alias-taken:empty, #icon-m:empty, #template-problem:empty { display: none; }
 .tabs { grid-template-columns: none; grid-auto-columns: 1fr; grid-auto-flow: column; }
 .foot {
   background: var(--panel);
