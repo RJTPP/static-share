@@ -51,7 +51,7 @@ main>footer a { overflow-wrap: anywhere; }
 }
 .switch [aria-pressed=true] { background: #14151c; color: #fff; }
 .studio ul { display: grid; gap: 34px; }
-.studio .work:not(:has(.switch)) ul { margin-top: 36px; }
+.studio .work:not(:has(.switch:not([hidden]))) ul { margin-top: 36px; }
 .studio img { border-radius: 10px; }
 .studio .words { padding-top: 12px; }
 .studio h2 { font-size: 21px; line-height: 1.2; font-weight: 750; letter-spacing: -.025em; }
