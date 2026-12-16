@@ -3,8 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{block "title" .}}static-share{{end}}</title>
+<title>{{block "title" .}}StaticShare{{end}}</title>
 <link rel="icon" href="{{asset "icon.svg"}}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{asset "icon-180.png"}}">
+<link rel="manifest" href="{{asset "app.webmanifest"}}">
 <link rel="stylesheet" href="{{asset "app.css"}}">
 <script src="{{asset "app.js"}}" defer></script>
 </head>
@@ -20,7 +22,8 @@
 </body>
 </html>
 {{define "error"}}{{with .Error}}<p class="rounded-md bg-miss px-5 py-3 font-semibold text-on-miss" role="alert">{{.}}</p>{{end}}{{end}}
-{{define "tile"}}<svg class="tone-{{if .Off}}off{{else}}{{.Tone}}{{end}} {{.Size}} shrink-0" viewBox="0 0 100 100" aria-hidden="true"><path fill="var(--tile)" d="M0 50C0 8 8 0 50 0s50 8 50 50-8 50-50 50S0 92 0 50z"/><text x="50" y="51" fill="var(--letter)" font-size="42" font-weight="750" text-anchor="middle" dominant-baseline="central">{{.Letter}}</text></svg>{{end}}
+{{define "tile"}}<svg class="tone-{{if and .Off (not .Icon)}}off{{else}}{{.Tone}}{{end}} {{.Size}} shrink-0{{if and .Off .Icon}} opacity-50 grayscale{{end}}" viewBox="0 0 100 100" aria-hidden="true">{{template "tile-inside" .}}</svg>{{end}}
+{{define "tile-inside"}}<path data-tile fill="var(--tile)" d="M0 50C0 8 8 0 50 0s50 8 50 50-8 50-50 50S0 92 0 50z"/>{{with .Icon}}<clipPath id="clip-{{.Key}}"><path d="M0 50C0 8 8 0 50 0s50 8 50 50-8 50-50 50S0 92 0 50z"/></clipPath>{{if .Fill}}<image data-fill clip-path="url(#clip-{{.Key}})" href="{{.URL}}" width="100" height="100" preserveAspectRatio="xMidYMid slice"/>{{else}}<image href="{{.URL}}" x="20" y="20" width="60" height="60"/>{{end}}{{else}}<text x="50" y="51" fill="var(--letter)" font-size="42" font-weight="750" text-anchor="middle" dominant-baseline="central">{{.Letter}}</text>{{end}}{{end}}
 {{define "new-password"}}
 <label class="label">New password <input class="input" type="password" name="password" autocomplete="new-password" minlength="8" maxlength="200" required aria-describedby="password-hint"></label>
 <label class="label">Type it again <input class="input" type="password" name="again" autocomplete="new-password" minlength="8" maxlength="200" required></label>

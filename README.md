@@ -1,8 +1,10 @@
-# static-share
+<img src="./internal/admin/static/icon.svg" width="96" alt="">
+
+# StaticShare
 
 Upload a small static website, get a link, send it to someone.
 
-It is a self-hosted app for small static websites, with one page or many: a birthday greeting, an event page, a photo page, a project preview. A site can have a readable alias and a simple password or question. Sharing a new one needs no new subdomain, repository or deployment.
+It is a self-hosted app for small static websites, with one page or many: a birthday greeting, an event page, a photo page, a project preview. A site can have a readable link, a QR code, and a simple password or question. Sharing a new one needs no new subdomain, repository or deployment.
 
 **Status:** it works, but it has not been released yet.
 

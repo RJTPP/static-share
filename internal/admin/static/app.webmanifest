@@ -1,0 +1,11 @@
+{
+  "name": "StaticShare",
+  "short_name": "StaticShare",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#e4f0f2",
+  "theme_color": "#e4f0f2",
+  "icons": [
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

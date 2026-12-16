@@ -9,6 +9,6 @@
 <button class="btn">Move it here</button></form>{{end}}
 <form class="grid gap-4" method="post" action="/sites/{{.Site.ID}}/settings"><input type="hidden" name="change" value="alias">
 <div class="panel grid gap-3 p-5">{{template "alias-field" .Site.Alias}}
-<p class="hint">The link becomes {{.Base}}{{or .Site.Alias "my-project"}}. Leave it empty to have none. Anyone who already has the permanent link can still open the site.</p>
+<p class="hint">The link becomes {{.Base}}{{or .Site.Alias "my-project"}}. Leave it empty to have none. Anyone who already has the permanent link can still open the site.{{if .Site.Alias}} If you change it, QR codes with the old one stop working.{{end}}</p>
 {{if not .Site.Gate}}<p class="hint">A readable link is easier to guess than the random one. Add a password or a question if you want an extra check.</p>{{end}}</div>
 <button class="btn">Save</button></form>{{end}}

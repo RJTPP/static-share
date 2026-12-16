@@ -46,10 +46,10 @@ var pages = func() map[string]*template.Template {
 		// These gather values for a small template that is used in several places.
 		"tile": func(of any, size string) view {
 			if s, ok := of.(siteView); ok {
-				return view{"Letter": s.Letter, "Tone": s.Tone, "Size": size, "Off": !s.Enabled}
+				return view{"Letter": s.Letter, "Tone": s.Tone, "Size": size, "Off": !s.Enabled, "Icon": s.Icon}
 			}
 			v := of.(view)
-			return view{"Letter": v["Letter"], "Tone": v["Tone"], "Size": size, "Off": false}
+			return view{"Letter": v["Letter"], "Tone": v["Tone"], "Size": size, "Off": false, "Icon": v["Icon"]}
 		},
 		"option": func(value, text, hint, chosen string) view {
 			return view{"Value": value, "Text": text, "Hint": hint, "On": value == chosen}
@@ -57,9 +57,10 @@ var pages = func() map[string]*template.Template {
 		"row": func(icon, text, hint, href string) view {
 			return view{"Icon": icon, "Text": text, "Hint": hint, "Href": href, "Danger": false}
 		},
-		"danger": func(row view) view { return row.with("Danger", true) },
-		"scene":  web.Scene,
-		"asset":  func(name string) string { return "/static/" + name + "?v=" + assetVersion },
+		"segment": func(text, href string, on bool) view { return view{"Text": text, "Href": href, "On": on} },
+		"danger":  func(row view) view { return row.with("Danger", true) },
+		"scene":   web.Scene,
+		"asset":   func(name string) string { return "/static/" + name + "?v=" + assetVersion },
 	}
 	layout := template.Must(template.New("layout.html").Funcs(funcs).ParseFS(assets, "pages/layout.html"))
 	all := map[string]*template.Template{}
@@ -87,6 +88,9 @@ var assetVersion = func() string {
 func static(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("v") == assetVersion {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	}
+	if path.Ext(r.URL.Path) == ".webmanifest" { // Go does not know this type
+		w.Header().Set("Content-Type", "application/manifest+json")
 	}
 	http.ServeFileFS(w, r, assets, strings.TrimPrefix(path.Clean(r.URL.Path), "/"))
 }
@@ -127,9 +131,11 @@ type siteView struct {
 	*store.Site
 	Link      string // the one to share
 	Permanent string
-	Short     string // Link without https://
-	Letter    string // for the tile
-	Tone      int    // the tile's colour
+	Short     string    // Link without https://
+	Letter    string    // for the tile
+	Tone      int       // the tile's colour
+	Icon      *iconView // shown instead of the letter, if there is one
+	IconFrom  string    // where it comes from, in words
 }
 
 // tones is how many tile colours there are in the stylesheet.
@@ -144,6 +150,14 @@ func (h *Handler) view(c *store.Site) siteView {
 	}
 	v.Short = strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(v.Link, "https://"), "http://"), "/")
 	v.Letter, v.Tone = tile(c.Name, c.ID)
+	state := h.icons.get(c.ID)
+	v.Icon, v.IconFrom = h.iconView(c.ID, state.shown()), "Letter"
+	if v.Icon != nil {
+		v.IconFrom = "From the site"
+		if state.Choice == "own" {
+			v.IconFrom = "Your own image"
+		}
+	}
 	return v
 }
 

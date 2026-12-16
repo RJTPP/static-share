@@ -27,6 +27,7 @@ type Handler struct {
 	sites   *store.Store
 	uploads *uploads
 	owner   *ownerStore
+	icons   *icons
 	logins  *auth.Limiter
 	mux     *http.ServeMux
 }
@@ -37,8 +38,12 @@ func New(cfg *config.Config, sites *store.Store) (*Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	pictures := &icons{root: sites.Root(), sites: sites}
+	if err := pictures.sync(); err != nil {
+		return nil, err
+	}
 	h := &Handler{
-		cfg: cfg, sites: sites, uploads: up, owner: &ownerStore{root: sites.Root()},
+		cfg: cfg, sites: sites, uploads: up, owner: &ownerStore{root: sites.Root()}, icons: pictures,
 		logins: auth.NewLimiter(5, 15*time.Minute), mux: http.NewServeMux(),
 	}
 	if cfg.AdminURL.Scheme == "http" {
@@ -60,6 +65,10 @@ func New(cfg *config.Config, sites *store.Store) (*Handler, error) {
 	for _, page := range []string{"files", "who", "alias", "name", "off", "new-link", "delete"} {
 		h.mux.HandleFunc("GET /sites/{id}/"+page, h.siteSubPage(page))
 	}
+	h.mux.HandleFunc("GET /sites/{id}/icon", h.iconPage)
+	h.mux.HandleFunc("POST /sites/{id}/icon", h.changeIcon)
+	h.mux.HandleFunc("GET /sites/{id}/icons/{sum}", h.iconImage)
+	h.mux.HandleFunc("GET /sites/{id}/qr", h.qrPage)
 	h.mux.HandleFunc("POST /sites/{id}/files", h.replace)
 	h.mux.HandleFunc("POST /sites/{id}/check", h.recheck)
 	h.mux.HandleFunc("POST /sites/{id}/settings", h.changeSite)
@@ -81,7 +90,7 @@ func (h *Handler) ClearUploads() { h.uploads.clear(false) }
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	head := w.Header()
 	head.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "+
-		"font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+		"font-src 'self'; manifest-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 	head.Set("Cache-Control", "no-store")
 	head.Set("Referrer-Policy", "same-origin")
 	head.Set("X-Content-Type-Options", "nosniff")

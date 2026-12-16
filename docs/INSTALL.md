@@ -1,4 +1,4 @@
-# Installing static-share
+# Installing StaticShare
 
 You need a server with Docker Engine 26 or newer, Docker Compose, and a reverse proxy that handles HTTPS. You do this once. After that, the owner only uses a browser.
 

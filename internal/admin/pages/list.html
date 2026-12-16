@@ -1,5 +1,5 @@
 {{define "title"}}Your sites{{end}}
-{{define "nav"}}<header class="flex h-16 shrink-0 items-center justify-between"><strong>static-share</strong><a class="-mr-3 grid size-11 place-items-center rounded-sm text-main" href="/settings" aria-label="Settings" title="Settings">{{icon "adjust"}}</a></header>{{end}}
+{{define "nav"}}<header class="flex h-16 shrink-0 items-center justify-between"><strong class="flex items-center gap-2.5"><img class="size-8" src="{{asset "icon.svg"}}" alt="">StaticShare</strong><a class="-mr-3 grid size-11 place-items-center rounded-sm text-main" href="/settings" aria-label="Settings" title="Settings">{{icon "adjust"}}</a></header>{{end}}
 {{define "width"}}max-w-2xl{{end}}
 {{define "body"}}
 {{range .Waiting}}<a class="flex items-center gap-3 rounded-md bg-warn px-5 py-3 font-semibold text-on-warn" href="/uploads/{{.ID}}"><span class="grow">“{{.Name}}” is waiting for your decision</span>{{icon "next"}}</a>{{end}}

@@ -3,7 +3,10 @@ package admin
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"html"
+	"image"
+	"image/png"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -642,7 +645,7 @@ func TestSettingsPages(t *testing.T) {
 	base := "/sites/" + b.sites()[0].ID
 	page := b.get(base).Body.String()
 	for path, text := range map[string]string{
-		"files": "Replace files", "who": "With a question", "alias": "Leave it empty", "name": "Only you see this",
+		"icon": "Letter", "files": "Replace files", "who": "With a question", "alias": "Leave it empty", "name": "Only you see this",
 		"off": "until you turn the site on again", "new-link": "stops working at once", "delete": "cannot be undone",
 	} {
 		b.shows(b.get(base+"/"+path), 200, text, "One")
@@ -672,4 +675,258 @@ func TestShortestPassword(t *testing.T) {
 	if checkNewPassword("7 chars", "7 chars") == nil {
 		t.Error("7 characters were accepted")
 	}
+}
+
+func pngFile(side int) []byte {
+	p := image.NewGray(image.Rect(0, 0, side, side))
+	var b bytes.Buffer
+	png.Encode(&b, p)
+	return b.Bytes()
+}
+
+// icon sends the Icon page's form.
+func (b *browser) icon(site, choice string, data []byte) *httptest.ResponseRecorder {
+	b.t.Helper()
+	var body bytes.Buffer
+	m := multipart.NewWriter(&body)
+	m.WriteField("choice", choice)
+	w, _ := m.CreateFormFile("image", "x")
+	w.Write(data)
+	m.Close()
+	r := httptest.NewRequest("POST", "https://share-admin.example.com"+site+"/icon", &body)
+	r.Header.Set("Content-Type", m.FormDataContentType())
+	r.Header.Set("Origin", "https://share-admin.example.com")
+	return b.send(r)
+}
+
+func (b *browser) iconFiles(id string) int {
+	entries, _ := os.ReadDir(filepath.Join(b.dir, "admin", "icons", id))
+	return len(entries)
+}
+
+func TestIcon(t *testing.T) {
+	b := loggedIn(t)
+	withIcon := func(side int) []byte {
+		return zipOf(t, file{name: "index.html", text: "x"}, file{name: "favicon.png", text: string(pngFile(side))})
+	}
+	b.goesTo(b.upload("/sites", "a.zip", withIcon(64), "name", "One"), "/sites/.+")
+	id := b.sites()[0].ID
+	base := "/sites/" + id
+	image := regexp.MustCompile(`href="(/sites/[0-9a-f]+/icons/[0-9a-f]{32})"`)
+	shown := func() string {
+		t.Helper()
+		m := image.FindStringSubmatch(b.get("/").Body.String())
+		if m == nil {
+			return ""
+		}
+		return m[1]
+	}
+
+	first := shown()
+	if first == "" {
+		t.Fatal("the site's own icon is not shown")
+	}
+	w := b.get(first)
+	if w.Code != 200 || w.Header().Get("Content-Type") != "image/png" || !bytes.Equal(w.Body.Bytes(), pngFile(64)) {
+		t.Errorf("icon: %d %q", w.Code, w.Header().Get("Content-Type"))
+	}
+	if policy := w.Header().Get("Content-Security-Policy"); !strings.Contains(policy, "sandbox") || strings.Contains(policy, "script-src") {
+		t.Errorf("policy = %q", policy)
+	}
+	b.shows(b.get(base), 200, "From the site")
+	b.shows(b.get(base+"/icon"), 200, "Found in your files: favicon.png")
+
+	// New files bring a new icon.
+	b.goesTo(b.upload(base+"/files", "a.zip", withIcon(80)), base+".*")
+	second := shown()
+	if second == "" || second == first {
+		t.Errorf("after new files: %q, before %q", second, first)
+	}
+	b.shows(b.get(first), 404)
+
+	// The owner's image wins, and stays when the files change.
+	b.shows(b.icon(base, "own", nil), 422, "Choose an image first")
+	b.shows(b.icon(base, "own", []byte("hello")), 422, "cannot be used as an icon")
+	b.shows(b.icon(base, "own", pngFile(20)), 422, "too small")
+	b.shows(b.icon(base, "own", make([]byte, 5<<20)), 422, "too large")
+	drawing := []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><script>alert(1)</script></svg>`)
+	b.shows(b.icon(base, "letter", drawing), 422, "also choose “Your own image”")
+	b.goesTo(b.icon(base, "own", drawing), base+`\?done=saved`)
+	own := shown()
+	if own == second || b.get(own).Header().Get("Content-Type") != "image/svg+xml" {
+		t.Errorf("own image: %q", own)
+	}
+	b.goesTo(b.upload(base+"/files", "a.html", []byte("no icon")), base+".*")
+	if shown() != own {
+		t.Error("the owner's image was lost")
+	}
+	b.shows(b.get(base), 200, "Your own image")
+
+	b.goesTo(b.icon(base, "letter", nil), base+`\?done=saved`)
+	if shown() != "" {
+		t.Error("the letter is not shown")
+	}
+	b.goesTo(b.icon(base, "own", nil), base+`\?done=saved`)
+	if shown() != own {
+		t.Error("the earlier image was not kept")
+	}
+	b.shows(b.icon(base, "nothing", nil), 422, "Choose which icon")
+	if n := b.iconFiles(id); n != 2 { // icon.json and the image
+		t.Errorf("%d files are kept", n)
+	}
+
+	good := b.cookie
+	b.cookie = nil
+	b.goesTo(b.get(own), "/login")
+	b.cookie = good
+	b.shows(b.get(base+"/icons/icon.json"), 404)
+	b.goesTo(b.post(base+"/delete"), ".+")
+	if b.iconFiles(id) != 0 {
+		t.Error("the icon outlived its site")
+	}
+}
+
+// TestIconsOfOlderSites covers a data folder from before there were icons.
+func TestIconsOfOlderSites(t *testing.T) {
+	b := loggedIn(t)
+	b.goesTo(b.upload("/sites", "a.zip", zipOf(t, file{name: "index.html"}, file{name: "favicon.png", text: string(pngFile(64))})), "/sites/.+")
+	id := b.sites()[0].ID
+	icons := filepath.Join(b.dir, "admin", "icons")
+	if err := errors.Join(os.RemoveAll(icons), os.MkdirAll(filepath.Join(icons, "00000000000000aa"), 0o700)); err != nil {
+		t.Fatal(err)
+	}
+	b.restart()
+	b.shows(b.get("/sites/"+id), 200, "From the site")
+	if b.iconFiles("00000000000000aa") != 0 {
+		t.Error("the icon of a missing site was kept")
+	}
+}
+
+func TestQRPage(t *testing.T) {
+	b := loggedIn(t)
+	b.goesTo(b.upload("/sites", "a.html", []byte("x"), "name", "One", "alias", "my-site"), "/sites/.+")
+	base := "/sites/" + b.sites()[0].ID
+	chosen := func(path string) string {
+		t.Helper()
+		w := b.get(base + path)
+		b.shows(w, 200, "QR code for share.example.com/s/my-site")
+		m := regexp.MustCompile(`aria-current="true">([^<]+)<`).FindStringSubmatch(w.Body.String())
+		if m == nil {
+			t.Fatal("no choice is marked")
+		}
+		return m[1]
+	}
+	for path, want := range map[string]string{"/qr": "StaticShare", "/qr?icon=site": "StaticShare", "/qr?icon=none": "None", "/qr?icon=x": "StaticShare"} {
+		if got := chosen(path); got != want {
+			t.Errorf("%s: %s is chosen, want %s", path, got, want)
+		}
+	}
+	b.shows(b.get(base+"/qr"), 200, "Add an icon")
+	b.goesTo(b.icon(base, "own", pngFile(64)), ".+")
+	for path, want := range map[string]string{"/qr": "Site icon", "/qr?icon=app": "StaticShare", "/qr?icon=none": "None"} {
+		if got := chosen(path); got != want {
+			t.Errorf("with an icon, %s: %s is chosen, want %s", path, got, want)
+		}
+	}
+	if strings.Contains(b.get(base+"/qr?icon=none").Body.String(), "data-mark") {
+		t.Error("an icon is shown without being chosen")
+	}
+	b.goesTo(b.post(base+"/settings", "change", "off"), ".+")
+	b.goesTo(b.get(base+"/qr"), base)
+}
+
+func TestQRCode(t *testing.T) {
+	for _, length := range []int{24, 44, 58, 59, 74, 75, 110} {
+		link := "https://a.example/s/" + strings.Repeat("a", length-20)
+		plain, err := newQR(link, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		marked, err := newQR(link, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if plain.MarkSize != 0 || marked.Size <= plain.Size-1 {
+			t.Errorf("%s: sizes %d and %d", link, plain.Size, marked.Size)
+		}
+		if side := marked.Size - 2*quietZone; length <= 74 && side > 41 {
+			t.Errorf("%d characters: the icon is over a mark that scanners use (%d)", length, side)
+		}
+		// The correction recovers 25% or more of the code. Stay far below that.
+		side := float64(marked.Size - 2*quietZone)
+		if part := (marked.MarkSize + 1.5) * (marked.MarkSize + 1.5) / (side * side); part > 0.09 {
+			t.Errorf("%s: the icon covers %.0f%%", link, part*100)
+		}
+		if middle := marked.MarkAt + marked.MarkSize/2; middle != float64(marked.Size)/2 {
+			t.Errorf("%s: the icon is not in the middle", link)
+		}
+	}
+}
+
+// TestIconAfterInterruption covers what a crash or a damaged file can leave.
+func TestIconAfterInterruption(t *testing.T) {
+	b := loggedIn(t)
+	withIcon := func(side int) []byte {
+		return zipOf(t, file{name: "index.html", text: "x"}, file{name: "favicon.png", text: string(pngFile(side))})
+	}
+	b.goesTo(b.upload("/sites", "a.zip", withIcon(64)), "/sites/.+")
+	id := b.sites()[0].ID
+	dir := filepath.Join(b.dir, "admin", "icons", id)
+	b.goesTo(b.icon("/sites/"+id, "own", pngFile(100)), ".+")
+	before := b.h.icons.get(id)
+
+	// New files went live, but the app stopped before it looked for their icon.
+	old, err := os.ReadFile(filepath.Join(dir, "icon.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.goesTo(b.upload("/sites/"+id+"/files", "a.zip", withIcon(80)), ".+")
+	if err := errors.Join(os.WriteFile(filepath.Join(dir, "icon.json"), old, 0o644),
+		os.WriteFile(filepath.Join(dir, "leftover"), nil, 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	b.restart()
+	after := b.h.icons.get(id)
+	if after.Found == nil || after.Found.Sum == before.Found.Sum || after.Own.Sum != before.Own.Sum || after.Choice != "own" {
+		t.Errorf("state = %+v", after)
+	}
+	if b.iconFiles(id) != 3 {
+		t.Errorf("%d files are kept", b.iconFiles(id))
+	}
+
+	// A state that cannot be read must not cost the owner's image.
+	if err := os.WriteFile(filepath.Join(dir, "icon.json"), []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	b.goesTo(b.upload("/sites/"+id+"/files", "a.html", []byte("x")), ".+")
+	b.restart()
+	b.shows(b.get("/sites/"+id), 200)
+	if _, err := os.Stat(filepath.Join(dir, before.Own.Sum)); err != nil {
+		t.Errorf("the owner's image is gone: %v", err)
+	}
+}
+
+func TestIconOfDeletedSite(t *testing.T) {
+	b := loggedIn(t)
+	b.goesTo(b.upload("/sites", "a.html", []byte("x")), "/sites/.+")
+	id := b.sites()[0].ID
+	b.goesTo(b.post("/sites/"+id+"/delete"), ".+")
+	b.h.icons.find(id) // as if a slow request came late
+	if _, err := os.Stat(filepath.Join(b.dir, "admin", "icons", id)); !os.IsNotExist(err) {
+		t.Errorf("the folder is back: %v", err)
+	}
+}
+
+// TestSavingKeepsLooking saves the Icon page of a site without an icon as it is. New files with an
+// icon must still bring it.
+func TestSavingKeepsLooking(t *testing.T) {
+	b := loggedIn(t)
+	b.goesTo(b.upload("/sites", "a.html", []byte("x")), "/sites/.+")
+	base := "/sites/" + b.sites()[0].ID
+	if !regexp.MustCompile(`value="site" checked`).MatchString(b.get(base + "/icon").Body.String()) {
+		t.Error("another choice is marked")
+	}
+	b.goesTo(b.icon(base, "site", nil), ".+")
+	b.goesTo(b.upload(base+"/files", "a.zip", zipOf(t, file{name: "index.html"}, file{name: "favicon.png", text: string(pngFile(64))})), ".+")
+	b.shows(b.get(base), 200, "From the site")
 }

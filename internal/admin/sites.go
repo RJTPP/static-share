@@ -189,6 +189,7 @@ func (h *Handler) publish(up *upload) (string, error) {
 			return "", err
 		}
 		h.uploads.remove(up.ID)
+		h.icons.find(up.SiteID)
 		return "/sites/" + up.SiteID + "?done=replaced", nil
 	}
 	site, err := h.sites.Create(up.ID, up.Name, up.Gate, up.files())
@@ -196,6 +197,7 @@ func (h *Handler) publish(up *upload) (string, error) {
 		return "", err
 	}
 	h.uploads.remove(up.ID)
+	h.icons.find(site.ID)
 	if up.Alias != "" {
 		// The site is live by now, so a failure here must not look as if nothing happened.
 		if err := h.sites.SetAlias(site.ID, up.Alias, ""); err != nil {
@@ -421,6 +423,7 @@ func (h *Handler) deleteSite(w http.ResponseWriter, r *http.Request) {
 		h.failed(w, r, err)
 		return
 	}
+	h.icons.remove(r.PathValue("id"))
 	h.done(w, r, "/?done=deleted")
 }
 

@@ -1,0 +1,15 @@
+{{define "title"}}Icon{{end}}
+{{define "back"}}{{template "site-back" .}}{{end}}
+{{define "back-name"}}{{.Site.Name}}{{end}}
+{{define "icon-option"}}<input class="radio" type="radio" name="choice" value="{{.Value}}"{{if .On}} checked{{end}}><span class="min-w-0 grow">{{.Text}}<small class="hint block">{{.Hint}}</small></span>{{end}}
+{{define "body"}}<h1>Icon</h1>
+{{template "error" .}}
+<form class="grid gap-4" method="post" action="/sites/{{.Site.ID}}/icon" enctype="multipart/form-data">
+<fieldset class="panel grid gap-1 p-5"><legend class="sr-only">Which icon to use</legend>
+<label class="flex cursor-pointer items-center gap-3.5 rounded-md px-4 py-3 font-semibold has-checked:bg-soft">{{if .State.Found}}{{template "icon-option" (option "site" "From the site" (printf "Found in your files: %s" .State.Found.Name) .Chosen)}}{{else}}{{template "icon-option" (option "site" "From the site" "Your files have no usable icon yet, so the letter is shown" .Chosen)}}{{end}}{{template "tile" (tile .FoundTile "size-13")}}</label>
+<div class="rounded-md has-checked:bg-soft"><label class="flex cursor-pointer items-center gap-3.5 px-4 py-3 font-semibold">{{template "icon-option" (option "own" "Your own image" "PNG, JPG, WebP or SVG, up to 2 MB" .Chosen)}}<span data-own-tile>{{if .State.Own}}{{template "tile" (tile .OwnTile "size-13")}}{{else}}<span class="grid size-13 place-items-center rounded-sm bg-soft text-main">{{icon "picture"}}</span>{{end}}</span></label>
+<div class="px-4 pb-4"><input class="w-full text-sm file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-sm file:border-2 file:border-edge file:bg-panel file:px-4 file:font-semibold file:text-main" type="file" name="image" accept="image/png,image/jpeg,image/webp,image/svg+xml" aria-label="Image" data-icon-file></div></div>
+<label class="flex cursor-pointer items-center gap-3.5 rounded-md px-4 py-3 font-semibold has-checked:bg-soft">{{template "icon-option" (option "letter" "Letter" "The first letter of the name" .Chosen)}}{{template "tile" (tile .LetterTile "size-13")}}</label>
+</fieldset>
+<p class="hint px-5">Visitors see it only in a QR code that shows it.</p>
+<button class="btn">Save</button></form>{{end}}

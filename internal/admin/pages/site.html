@@ -10,7 +10,7 @@
 {{if .Site.Enabled}}
 <p class="text-dim [overflow-wrap:anywhere]">{{.Site.Short}}</p>
 <a class="btn w-full" href="{{.Site.Link}}" target="_blank" rel="noopener noreferrer">{{icon "open"}}Open site</a>
-<div class="flex w-full gap-3"><button class="btn btn-soft grow" type="button" data-copy="{{.Site.Link}}" hidden>{{icon "copy"}}Copy link</button><button class="btn btn-soft grow" type="button" data-share="{{.Site.Link}}" hidden>{{icon "share"}}Share</button></div>
+<div class="flex w-full gap-2 *:min-w-0 *:grow *:gap-1.5 *:px-1.5 *:text-[.9375rem]"><button class="btn btn-soft" type="button" data-copy="{{.Site.Link}}" aria-label="Copy link" hidden>{{icon "copy"}}Copy</button><button class="btn btn-soft" type="button" data-share="{{.Site.Link}}" hidden>{{icon "share"}}Share</button><a class="btn btn-soft" href="{{$base}}qr">{{icon "qr"}}QR code</a></div>
 {{if .Created}}<p class="hint">Open it first, to see it as your visitors will.</p>{{end}}
 {{if .Site.Alias}}<p class="hint">Permanent link: {{.Site.Permanent}}</p>{{end}}
 {{else}}
@@ -24,6 +24,7 @@
 {{if not .Site.Gate}}{{template "row" (row "lock" "Who can open it" "Anyone with the link" (printf "%swho" $base))}}{{else if eq .Who "password"}}{{template "row" (row "lock" "Who can open it" "Anyone with the password" (printf "%swho" $base))}}{{else}}{{template "row" (row "lock" "Who can open it" (printf "Anyone who can answer “%s”" .Site.Gate.Prompt) (printf "%swho" $base))}}{{end}}
 {{template "row" (row "link" "Readable link" (or .Site.Alias "None") (printf "%salias" $base))}}
 {{template "row" (row "pen" "Name" .Site.Name (printf "%sname" $base))}}
+{{template "row" (row "picture" "Icon" .Site.IconFrom (printf "%sicon" $base))}}
 </nav>
 <nav class="panel divide-y divide-line overflow-hidden" aria-label="Stop sharing">
 {{template "row" (row "renew" "Make a new link" "If it reached the wrong person" (printf "%snew-link" $base))}}

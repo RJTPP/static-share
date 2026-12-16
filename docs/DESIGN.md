@@ -1,6 +1,6 @@
-# static-share design
+# StaticShare design
 
-The design for the first version.
+The design for the first version. The app is called **StaticShare**; the repo, the image and the commands are `static-share`.
 
 ## 1. Goal and scope
 
@@ -27,6 +27,7 @@ In this document a shared upload is called a **site**, whether it has one page o
 - Check an upload for likely problems, with a one-click fix for common ones
 - Optional gate: a prompt and an answer
 - Optional alias: a readable link that forwards to the site
+- An icon for each site, and a QR code of its link
 - Copy a link, get a new link, turn a site off or on, delete it
 
 **Left out:** visitor accounts, several owners, a page editor, templates, analytics, version history, object storage, a database server, and any Cloudflare-specific code.
@@ -216,12 +217,13 @@ Plain HTTP is allowed only when `ADMIN_URL` starts with `http://`, for use on a 
 | **New site** | Drop a file, name it, choose who can open it, optionally add an alias, create |
 | **Check** | Only when an upload has warnings: what was found, "Fix links for me", "Copy details for AI", "Publish as is", "Cancel" |
 | **Site** | Link with open, copy and share; a list that leads to the pages below |
-| **Site settings** | One small page each: files (replace, check), who can open it, readable link, name, turn off, new link, delete |
+| **Site settings** | One small page each: files (replace, check), who can open it, readable link, name, icon, turn off, new link, delete |
+| **QR code** | The code and its link, the icon in the middle, download |
 | **Settings** | Change password; log out |
 
-Creating a site takes one form and ends with the link ready. "Open site" is the main button there, so the owner sees the real result before sending it. "Share" opens the phone's own share menu where the browser supports it. "New link" and "Delete" ask for confirmation and say what will stop working.
+Creating a site takes one form and ends with the link ready. "Open site" is the main button there, so the owner sees the real result before sending it. "Share" opens the phone's own share menu where the browser supports it. StaticShare's own icon is only on the owner's pages, and in a QR code if the owner chooses it; visitors see no branding on the gate. "New link" and "Delete" ask for confirmation and say what will stop working.
 
-**Look:** flat and pastel, with white panels on a pale background and one deep teal for buttons. Corners are squircles where the browser can draw them, and ordinary round ones elsewhere. Each site has a tile with its first letter in one of six pastels. The one picture, a display window, is open on the first visit, has its curtains drawn at a gate and its blind down when a link does not work. There is a light and a dark version, and the device decides. The dark one is a neutral charcoal, so the pastels stand out.
+**Look:** flat and pastel, with white panels on a pale background and one deep teal for buttons. Corners are squircles where the browser can draw them, and ordinary round ones elsewhere. Each site has a tile in one of six pastels, with its icon or its first letter. The one picture, a display window, is open on the first visit, has its curtains drawn at a gate and its blind down when a link does not work. There is a light and a dark version, and the device decides. The dark one is a neutral charcoal, so the pastels stand out.
 
 On a computer, a site's page has its link and main buttons on the left and its settings on the right. Other pages are one centred column.
 
@@ -237,6 +239,9 @@ A new page or layout gets a mockup before it is built.
 | `GET /sites/new`, `POST /sites` | Create |
 | `GET /sites/:id` | Site page |
 | `GET /sites/:id/files`, `/who`, `/alias`, `/name`, `/off`, `/new-link`, `/delete` | Pages for one setting |
+| `GET /sites/:id/icon`, `POST /sites/:id/icon` | Choose or upload the icon |
+| `GET /sites/:id/icons/:sum` | The icon's image |
+| `GET /sites/:id/qr` | QR code; `?icon=site`, `app` or `none` |
 | `POST /sites/:id/files` | Replace files |
 | `POST /sites/:id/check` | Check the current files again |
 | `GET /uploads/:id` | Check screen for a waiting upload |
@@ -246,6 +251,30 @@ A new page or layout gets a mockup before it is built.
 | `POST /sites/:id/new-link` | New token |
 | `POST /sites/:id/delete` | Delete |
 | `GET /healthz` | Health check; the client has one too |
+
+### 5.4 Site icons
+
+| Choice | Meaning |
+|---|---|
+| **From the site** (default) | The icon that `index.html` names, then usual names such as `apple-touch-icon.png` and `favicon.svg` |
+| **Your own image** | PNG, JPG, WebP or SVG, up to 2 MB. It stays when the files are replaced |
+| **Letter** | The first letter of the name. Also used when the site has no usable icon |
+
+- Home screen icons come first, because they are large and made for a tile. Pictures under 48 pixels or over 8 million are not used, nor damaged files.
+- A full picture fills the tile. A logo, which has see-through corners, sits on the tile's pastel with space around it.
+- The browser draws a chosen photo again at a small size before it is sent, so a phone's photo works and its location is not uploaded.
+- The state holds the version of the files that were searched. If the app stops between new files and their icon, the next start looks again.
+- Images are kept in `data/admin/icons/`, which the client cannot see. They are served with a policy that lets nothing in them run.
+
+### 5.5 QR code
+
+The code holds the same link as "Copy": the alias if there is one, otherwise the permanent link. A site that is off has no code.
+
+- **Icon in the middle:** site icon, StaticShare or none. It starts with the site's icon, or with StaticShare when there is none; then "Add an icon" leads to the Icon page.
+- With an icon the code uses the strongest error correction, which recovers 30%. The icon covers less than 9%. A long link uses the next level, 25%, when that avoids a larger code with a scanner mark under the icon.
+- The code is always black on white, because some scanners cannot read inverted ones.
+- The server makes the shapes. The browser paints them as a PNG of about 2,000 pixels, because it can draw every kind of icon.
+- Changing the link breaks printed codes. The page says so, and so do the pages that change a link.
 
 ## 6. Uploads
 
@@ -342,6 +371,7 @@ data/
   admin/
     owner.json            password hash, session signing key
     staging/<id>/         uploads waiting to be published
+    icons/<site id>/      the icon choice and its images
   shares/
     links/
       k7QmXr4vTn9d        holds the site's id
@@ -445,6 +475,7 @@ It adds to the built-in login and gate; it does not replace them. A site can use
 | ZIP reading | Standard library `archive/zip` | Reads entry by entry, so limits apply during extraction |
 | Hashing | `golang.org/x/crypto/scrypt` | Maintained by the Go team |
 | Checking files | `golang.org/x/net/html` and a small CSS lexer such as `tdewolff/parse` | Both give the original text of each piece, so a fix changes only the links |
+| QR codes | `rsc.io/qr` | Small, and makes the code without any outside service |
 | Data | JSON files | Section 7.2 |
 
 TypeScript was the other candidate. It would need packages for serving files, uploads and ZIPs, and a larger image. Next.js, the original choice, is more than a few forms and file serving need.
@@ -456,6 +487,7 @@ internal/
   admin/           routes, pages, uploads, login
   client/          routes, gate, file serving
   check/           finding and fixing links
+  icon/            finding and checking icons
   store/           sites, links, aliases
   auth/            hashing, signed cookies, guess limits
   config/          settings
@@ -530,4 +562,4 @@ The setup is in [compose.yaml](../compose.yaml), and [INSTALL.md](./INSTALL.md) 
 
 If an iPhone or a chat app fails the root-link test, the design still holds: the fix covers HTML and CSS. The warning for links in JavaScript would then need stronger wording, because nothing else would catch them.
 
-**Possible later:** expiry dates, QR codes, several accepted answers, several aliases per site, a download of a site's files, and a check that loads the site in the owner's browser to find files that fail at run time.
+**Possible later:** expiry dates, templates with a form to fill in, emoji as icons, several accepted answers, several aliases per site, a download of a site's files, and a check that loads the site in the owner's browser to find files that fail at run time.

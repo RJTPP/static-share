@@ -76,6 +76,121 @@ for (const drop of document.querySelectorAll("[data-drop]")) {
   });
 }
 
+// A phone's photo is often larger than the limit for an icon. Draw it again at a small size before
+// it is sent, which also leaves out where it was taken.
+for (const input of document.querySelectorAll("[data-icon-file]")) {
+  const form = input.form;
+  const save = form.querySelector("button");
+  const place = form.querySelector("[data-own-tile]");
+  const before = [...place.childNodes];
+  let latest = 0; // a slow picture must not replace one that was chosen after it
+
+  const clear = () => {
+    latest++;
+    input.value = "";
+    place.replaceChildren(...before);
+    save.disabled = false;
+  };
+  for (const other of form.querySelectorAll("[name=choice]:not([value=own])")) {
+    other.addEventListener("change", clear);
+  }
+
+  input.addEventListener("change", async () => {
+    const file = input.files[0];
+    if (!file) {
+      clear();
+      return;
+    }
+    const mine = ++latest;
+    form.querySelector("[value=own]").checked = true;
+    if (file.type === "image/svg+xml") {
+      place.replaceChildren(...before);
+      save.disabled = false;
+      return;
+    }
+    save.disabled = true;
+    try {
+      const picture = await createImageBitmap(file);
+      const scale = Math.min(1, 512 / Math.min(picture.width, picture.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(picture.width * scale);
+      canvas.height = Math.round(picture.height * scale);
+      canvas.getContext("2d").drawImage(picture, 0, 0, canvas.width, canvas.height);
+      const type = file.type === "image/jpeg" ? file.type : "image/png";
+      const small = await new Promise((done) => { canvas.toBlob(done, type, 0.9); });
+      if (mine !== latest) return;
+      const list = new DataTransfer();
+      list.items.add(new File([small], file.name, { type }));
+      input.files = list.files;
+      canvas.className = "size-13 rounded-sm object-cover";
+      place.replaceChildren(canvas);
+      save.disabled = false;
+    } catch {
+      if (mine !== latest) return;
+      clear();
+      say("This file cannot be used as an icon. Choose another image.");
+    }
+  });
+}
+
+for (const button of document.querySelectorAll("[data-download-qr]")) {
+  button.hidden = false;
+  button.addEventListener("click", async () => {
+    try {
+      const blob = await drawCode(document.querySelector("[data-qr]"), 2048);
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `${button.dataset.downloadQr}.png`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+    } catch {
+      say("Could not make the picture. Try again.");
+    }
+  });
+}
+
+// drawCode paints the code from the page as a PNG of at least the given size.
+async function drawCode(code, least) {
+  const units = code.viewBox.baseVal.width;
+  const scale = Math.ceil(least / units); // whole pixels keep the edges sharp
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = units * scale;
+  const pen = canvas.getContext("2d");
+  pen.fillStyle = "#fff";
+  pen.fillRect(0, 0, canvas.width, canvas.height);
+  pen.scale(scale, scale);
+  pen.fillStyle = "#000";
+  pen.fill(new Path2D(code.querySelector("[data-modules]").getAttribute("d")));
+
+  const mark = code.querySelector("[data-mark]");
+  if (mark) {
+    const number = (element, name) => Number(element.getAttribute(name) || 0);
+    pen.translate(number(mark, "x"), number(mark, "y"));
+    pen.scale(number(mark, "width") / 100, number(mark, "width") / 100);
+    const tile = mark.querySelector("[data-tile]");
+    const image = mark.querySelector("image");
+    const picture = new Image();
+    picture.src = image.getAttribute("href");
+    await picture.decode();
+    if (tile) {
+      const shape = new Path2D(tile.getAttribute("d"));
+      pen.fillStyle = getComputedStyle(tile).fill;
+      pen.fill(shape);
+      pen.clip(shape);
+    }
+    const box = number(image, "width");
+    const pick = "fill" in image.dataset ? Math.max : Math.min;
+    const fit = pick(box / picture.naturalWidth, box / picture.naturalHeight);
+    const width = picture.naturalWidth * fit;
+    const height = picture.naturalHeight * fit;
+    pen.imageSmoothingQuality = "high";
+    pen.drawImage(picture, number(image, "x") + (box - width) / 2, number(image, "y") + (box - height) / 2, width, height);
+  }
+  return new Promise((done, fail) => {
+    canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error("no picture"))), "image/png");
+  });
+}
+
 for (const form of document.querySelectorAll("form[data-upload]")) {
   const progress = form.querySelector("progress");
   const error = form.querySelector("[data-error]");
