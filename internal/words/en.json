@@ -367,7 +367,8 @@
     "logout": "Log out",
     "logoutAll": "Log out of all devices",
     "logoutAsk": "Log out of all devices?",
-    "version": "StaticShare {version}"
+    "version": "StaticShare {version}",
+    "github": "StaticShare on GitHub"
   },
   "visit": {
     "from": "{name} sent you a private page.",

@@ -23,7 +23,7 @@ ${field("password", t("settings.new"), { secret: true, help: t("password.help"),
 <div><button class="btn">${t("settings.change")}</button></div></form>`)}
 ${part(t("settings.storage"), h`<div class="panel pad stack m"><p class="row between"><b>${t("settings.used", { size: size(used) })}</b>${state.free >= 0 && h`<span class="dim">${t("settings.free", { size: size(state.free) })}</span>`}</p><div class="meter"><i data-css="width:max(8px,${share.toFixed(2)}%)"></i></div></div>`)}
 ${part(t("settings.logout"), h`<div class="panel pad"><button class="btn soft" data-do="dialog" data-name="logout">${icon("logout")}${t("settings.logoutAll")}</button></div>`)}
-<p class="small dim">${t("settings.version", { version: state.version })}</p></div>`, { here: "/settings" });
+<div class="row about"><p class="small dim">${t("settings.version", { version: state.version })}</p><a class="ib" href="https://github.com/RJTPP/static-share" target="_blank" rel="noopener" aria-label="${t("settings.github")}" data-tip="${t("settings.github")}">${icon("github")}</a></div></div>`, { here: "/settings" });
 }
 
 forms.password = (form, button) => {

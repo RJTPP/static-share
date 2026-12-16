@@ -232,7 +232,7 @@ The owner's side is one small app in the browser. The server sends the same empt
 | **Files** | The list, check, download as ZIP, replace all; each file leads to the editor |
 | **Editor** | Section 6.4 |
 | **Templates, Fill in, Edit template** | Section 7 |
-| **Settings** | Light or dark, share address, password, storage, log out of all devices |
+| **Settings** | Light or dark, share address, password, storage, log out of all devices, the version and a link to the source on GitHub |
 
 Small questions are dialogs on the page they belong to. Deleting a site and making a new link ask first and say what will stop working. A change that can be taken back does not ask; it offers "Undo".
 

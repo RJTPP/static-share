@@ -1262,6 +1262,8 @@ main > .stack > .foot { margin-top: auto; }
   .hero .stage { margin-bottom: 18px; }
 }
 .set .row .btn { min-width: 96px; }
+.about .ib { color: #000; }
+:root[data-mode=dark] .about .ib { color: #fff; }
 .mark, .mark svg { width: 104px; height: 104px; }
 .peek {
   position: absolute;
