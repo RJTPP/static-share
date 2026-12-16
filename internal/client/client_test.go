@@ -55,7 +55,7 @@ func (s *fixture) stage(files map[string]string) string {
 
 func (s *fixture) site(files map[string]string) *store.Site {
 	s.t.Helper()
-	c, err := s.store.Create("Private name", nil, s.stage(files))
+	c, err := s.store.Create(store.NewID(), "Private name", nil, s.stage(files))
 	if err != nil {
 		s.t.Fatal(err)
 	}

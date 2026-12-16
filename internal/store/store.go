@@ -78,18 +78,21 @@ func (s *Store) List() ([]*Site, error) {
 	return sites, nil
 }
 
-// Create adds a site and moves the files in from dir, a path inside Root.
-func (s *Store) Create(name string, gate *Gate, dir string) (*Site, error) {
+// Create adds a site with a new id from NewID, and moves the files in from dir, a path inside Root.
+func (s *Store) Create(id, name string, gate *Gate, dir string) (*Site, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if _, err := s.Get(id); !errors.Is(err, ErrNotFound) || !idPattern.MatchString(id) {
+		return nil, errors.New("store: the new id cannot be used")
+	}
 	token, err := s.newToken()
 	if err != nil {
 		return nil, err
 	}
 	now := time.Now().UTC().Truncate(time.Second)
 	c := &Site{
-		ID: randomHex(8), Name: name, Token: token, Enabled: true, Version: newVersion(now),
+		ID: id, Name: name, Token: token, Enabled: true, Version: newVersion(now),
 		Gate: gate, UnlockKey: randomBytes(32), CreatedAt: now, UpdatedAt: now,
 	}
 	if err := s.moveFiles(c, dir); err != nil {
@@ -412,6 +415,9 @@ func randomToken() string {
 	}
 	return b.String()
 }
+
+// NewID makes an id for a site.
+func NewID() string { return randomHex(8) }
 
 func newVersion(t time.Time) string { return t.Format("20060102T150405Z") + "-" + randomHex(4) }
 

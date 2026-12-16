@@ -1,51 +1,34 @@
 {{define "title"}}{{.Site.Name}}{{end}}
-{{define "body"}}{{$action := printf "/sites/%s/" .Site.ID}}
-<h1>{{.Site.Name}}</h1>
+{{define "width"}}max-w-xl lg:max-w-none{{end}}
+{{define "row"}}<a class="line-item {{if .Danger}}text-bad{{end}}" href="{{.Href}}"><span class="{{if not .Danger}}text-main{{end}}">{{icon .Icon}}</span><span>{{.Text}}<small class="hint block">{{.Hint}}</small></span><span class="text-dim">{{icon "next"}}</span></a>{{end}}
+{{define "body"}}{{$base := printf "/sites/%s/" .Site.ID}}
 {{template "error" .}}
-{{if .MoveAlias}}<form class="notice" method="post" action="{{$action}}settings">
-<p>Move <strong>{{.MoveAlias}}</strong> to this site? “{{.MoveFrom.Name}}” keeps its permanent link, but loses the readable one.</p>
-<input type="hidden" name="change" value="alias"><input type="hidden" name="alias" value="{{.MoveAlias}}"><input type="hidden" name="move-from" value="{{.MoveFrom.ID}}">
-<button>Move it here</button></form>{{end}}
-
-<section>
-{{if .Created}}<h2>Your site is ready</h2><p>Open it first, to see it as your visitors will.</p>{{else}}<h2>Link</h2>{{end}}
-{{if .Site.Enabled}}<p class="link">{{.Site.Link}}</p>{{template "link-buttons" .Site}}
-{{if .Site.Alias}}<p class="hint">It forwards to the permanent link: {{.Site.Permanent}}</p>{{end}}
-{{else}}<p>This site is off. Its link shows “This page isn’t available”.</p>{{end}}
+<div class="grid items-start gap-4 lg:grid-cols-[5fr_6fr] lg:gap-6">
+<section class="panel grid justify-items-center gap-4 px-5 py-8 text-center lg:sticky lg:top-6">
+{{template "tile" (tile .Site "size-24")}}
+<h1>{{.Site.Name}}{{if .Created}} is live{{else if not .Site.Enabled}} is off{{end}}</h1>
+{{if .Site.Enabled}}
+<p class="text-dim [overflow-wrap:anywhere]">{{.Site.Short}}</p>
+<a class="btn w-full" href="{{.Site.Link}}" target="_blank" rel="noopener noreferrer">{{icon "open"}}Open site</a>
+<div class="flex w-full gap-3"><button class="btn btn-soft grow" type="button" data-copy="{{.Site.Link}}" hidden>{{icon "copy"}}Copy link</button><button class="btn btn-soft grow" type="button" data-share="{{.Site.Link}}" hidden>{{icon "share"}}Share</button></div>
+{{if .Created}}<p class="hint">Open it first, to see it as your visitors will.</p>{{end}}
+{{if .Site.Alias}}<p class="hint">Permanent link: {{.Site.Permanent}}</p>{{end}}
+{{else}}
+<p class="text-dim">Its link shows “This page isn’t available”. Nothing was deleted.</p>
+<form class="w-full" method="post" action="{{$base}}settings"><input type="hidden" name="change" value="on"><button class="btn w-full">{{icon "power"}}Turn on</button></form>
+{{end}}
 </section>
-
-<section><h2>Files</h2>
-<p class="hint">Changed {{date .Site.UpdatedAt}}</p>
-<form method="post" action="{{$action}}files" enctype="multipart/form-data" data-upload>{{template "file" .}}
-<p class="hint">The link stays the same. The current files stay live until the new ones are ready.</p><button>Replace files</button></form>
-<form method="post" action="{{$action}}check"><button>Check files for problems</button></form></section>
-
-<section><h2>Who can open it</h2>
-<p>Now: {{if not .Site.Gate}}anyone with the link.{{else if eq .Who "password"}}anyone with the password.{{else}}anyone who can answer “{{.Site.Gate.Prompt}}”.{{end}}</p>
-<details><summary>Change</summary><form method="post" action="{{$action}}settings"><input type="hidden" name="change" value="gate">{{template "who" .}}<button>Save</button></form></details></section>
-
-<section><h2>Readable link</h2>
-{{if and .Site.Alias (not .Site.Gate)}}<p class="hint">A readable link is easier to guess than a random one. Add a password or a question if you want an extra check.</p>{{end}}
-<form method="post" action="{{$action}}settings"><input type="hidden" name="change" value="alias">
-<label>{{.Base}} <input name="alias" maxlength="60" value="{{.Site.Alias}}" placeholder="my-project" autocapitalize="none" spellcheck="false"></label>
-<p class="hint">Leave it empty to remove it. Anyone who already has the permanent link can still open the site.</p><button>Save</button></form></section>
-
-<section><h2>Name</h2>
-<form method="post" action="{{$action}}settings"><input type="hidden" name="change" value="name">
-<label>Only you see this <input name="name" maxlength="100" value="{{.Site.Name}}" required></label><button>Save</button></form></section>
-
-<section><h2>Turn {{if .Site.Enabled}}off{{else}}on{{end}}</h2>
-<form method="post" action="{{$action}}settings"><input type="hidden" name="change" value="{{if .Site.Enabled}}off{{else}}on{{end}}">
-<p>{{if .Site.Enabled}}The link stops working until you turn the site on again. Nothing is deleted.{{else}}The same link works again.{{end}}</p>
-<button>Turn {{if .Site.Enabled}}off{{else}}on{{end}}</button></form></section>
-
-<section><h2>If the link reached the wrong person</h2>
-<details><summary>Make a new link</summary><form method="post" action="{{$action}}new-link">
-<p>The current link stops working at once for everyone. Send the new one to the people who should have it. Someone who already opened the site may have kept a copy.{{if .Site.Gate}} If the wrong person also knows the answer, change it as well.{{end}}</p>
-{{if .Site.Alias}}<label class="check"><input type="checkbox" name="drop-alias" value="yes" checked> Also remove the readable link <strong>{{.Site.Alias}}</strong>. If you keep it, anyone who knows it can still open the site.</label>{{end}}
-<button>Make a new link</button></form></details></section>
-
-<section><h2>Delete</h2>
-<details><summary>Delete this site</summary><form method="post" action="{{$action}}delete">
-<p>This deletes “{{.Site.Name}}” and its files. Its link stops working. This cannot be undone.</p>
-<button class="danger">Delete for good</button></form></details></section>{{end}}
+<div class="grid gap-4">
+<nav class="panel divide-y divide-line overflow-hidden" aria-label="Settings">
+{{template "row" (row "file" "Files" (printf "Changed %s" (date .Site.UpdatedAt)) (printf "%sfiles" $base))}}
+{{if not .Site.Gate}}{{template "row" (row "lock" "Who can open it" "Anyone with the link" (printf "%swho" $base))}}{{else if eq .Who "password"}}{{template "row" (row "lock" "Who can open it" "Anyone with the password" (printf "%swho" $base))}}{{else}}{{template "row" (row "lock" "Who can open it" (printf "Anyone who can answer “%s”" .Site.Gate.Prompt) (printf "%swho" $base))}}{{end}}
+{{template "row" (row "link" "Readable link" (or .Site.Alias "None") (printf "%salias" $base))}}
+{{template "row" (row "pen" "Name" .Site.Name (printf "%sname" $base))}}
+</nav>
+<nav class="panel divide-y divide-line overflow-hidden" aria-label="Stop sharing">
+{{template "row" (row "renew" "Make a new link" "If it reached the wrong person" (printf "%snew-link" $base))}}
+{{if .Site.Enabled}}{{template "row" (row "power" "Turn off" "You can turn it on again later" (printf "%soff" $base))}}{{end}}
+{{template "row" (danger (row "bin" "Delete" "This cannot be undone" (printf "%sdelete" $base)))}}
+</nav>
+</div>
+</div>{{end}}

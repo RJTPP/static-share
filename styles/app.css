@@ -1,0 +1,44 @@
+@import "tailwindcss" source(none);
+@source "../internal/admin/pages";
+@source "../internal/admin/static/app.js";
+@source "../internal/web/art.go";
+@import "./theme.css";
+
+/* Each site's letter tile has one of six pastels. They stay the same in dark mode. */
+.tone-0 { --tile: #c8e2f6; --letter: #1c5179; }
+.tone-1 { --tile: #f8d0da; --letter: #8a2f4b; }
+.tone-2 { --tile: #c9ead6; --letter: #1e5e42; }
+.tone-3 { --tile: #f8e9b0; --letter: #6d5410; }
+.tone-4 { --tile: #dfd4f5; --letter: #533a8a; }
+.tone-5 { --tile: #fcdcc0; --letter: #87481a; }
+.tone-off { --tile: var(--soft); --letter: var(--dim); }
+
+@utility label {
+  @apply grid gap-1.5 font-semibold;
+}
+@utility hint {
+  @apply text-sm font-normal text-dim;
+}
+@utility line-item {
+  @apply grid min-h-15 grid-cols-[1.25rem_1fr_1.25rem] items-center gap-4 px-5 py-3 text-left font-semibold no-underline hover:bg-field;
+}
+
+/* A radio button in the app's own colours. The round shape must not become a squircle. */
+@utility radio {
+  @apply size-5.5 shrink-0 cursor-pointer appearance-none rounded-full border-2 border-edge bg-panel [corner-shape:round] checked:border-7 checked:border-main;
+}
+
+/* Only the fields of the chosen way to open a site are shown. */
+.who:not(:has([value=password]:checked)) .for-password,
+.who:not(:has([value=question]:checked)) .for-question,
+.who:has([value=anyone]:checked) .for-either {
+  display: none;
+}
+
+details > summary {
+  list-style: none;
+  cursor: pointer;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}

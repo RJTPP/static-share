@@ -215,12 +215,17 @@ Plain HTTP is allowed only when `ADMIN_URL` starts with `http://`, for use on a 
 | **Sites** | Name, on or off, gated or open, last changed, copy link; a "New site" button |
 | **New site** | Drop a file, name it, choose who can open it, optionally add an alias, create |
 | **Check** | Only when an upload has warnings: what was found, "Fix links for me", "Copy details for AI", "Publish as is", "Cancel" |
-| **Site** | Link with open, copy and share; replace files; check files; edit name, gate and alias; turn on or off; new link; delete |
+| **Site** | Link with open, copy and share; a list that leads to the pages below |
+| **Site settings** | One small page each: files (replace, check), who can open it, readable link, name, turn off, new link, delete |
 | **Settings** | Change password; log out |
 
 Creating a site takes one form and ends with the link ready. "Open site" is the main button there, so the owner sees the real result before sending it. "Share" opens the phone's own share menu where the browser supports it. "New link" and "Delete" ask for confirmation and say what will stop working.
 
-These are contents, not layouts. Layouts get a mockup before they are built.
+**Look:** flat and pastel, with white panels on a pale background and one deep teal for buttons. Corners are squircles where the browser can draw them, and ordinary round ones elsewhere. Each site has a tile with its first letter in one of six pastels. The one picture, a display window, is open on the first visit, has its curtains drawn at a gate and its blind down when a link does not work. There is a light and a dark version, and the device decides.
+
+On a computer, a site's page has its link and main buttons on the left and its settings on the right. Other pages are one centred column.
+
+A new page or layout gets a mockup before it is built.
 
 ### 5.3 Routes
 
@@ -231,6 +236,7 @@ These are contents, not layouts. Layouts get a mockup before they are built.
 | `GET /` | List of sites |
 | `GET /sites/new`, `POST /sites` | Create |
 | `GET /sites/:id` | Site page |
+| `GET /sites/:id/files`, `/who`, `/alias`, `/name`, `/off`, `/new-link`, `/delete` | Pages for one setting |
 | `POST /sites/:id/files` | Replace files |
 | `POST /sites/:id/check` | Check the current files again |
 | `GET /uploads/:id` | Check screen for a waiting upload |
@@ -433,6 +439,8 @@ It adds to the built-in login and gate; it does not replace them. A site can use
 | Server | Standard library `net/http` | Routing, range requests and `ETag` checks are built in |
 | File access | Standard library `os.Root` | Keeps every file access inside the site's folder, including through symlinks |
 | Pages | Standard library `html/template` | Escapes output by itself; a few forms do not need a front-end framework |
+| Styles | Tailwind's standalone program, with the built files committed | Keeps spacing, colours and corners consistent; building the app needs neither Node nor Tailwind |
+| Font | Plus Jakarta Sans, served by the app itself | No request to another website |
 | Browser code | A little plain JavaScript, embedded in the program | Drag and drop, upload progress, copy and share |
 | ZIP reading | Standard library `archive/zip` | Reads entry by entry, so limits apply during extraction |
 | Hashing | `golang.org/x/crypto/scrypt` | Maintained by the Go team |
@@ -443,6 +451,7 @@ TypeScript was the other candidate. It would need packages for serving files, up
 
 ```text
 main.go            picks the command: client, admin, healthcheck or forget-password
+styles/            the source of the two stylesheets
 internal/
   admin/           routes, pages, uploads, login
   client/          routes, gate, file serving

@@ -1,8 +1,16 @@
 // Every page works without this script. It adds copying, sharing, dropping files and progress.
 "use strict";
 
+const toast = document.querySelector("#toast");
+let toastTimer;
+function say(text) {
+  toast.textContent = text;
+  toast.dataset.on = "";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { delete toast.dataset.on; }, 2500);
+}
+
 for (const button of document.querySelectorAll("[data-copy], [data-copy-from]")) {
-  const label = button.textContent;
   button.hidden = false;
   button.addEventListener("click", async () => {
     const source = button.dataset.copyFrom && document.querySelector(button.dataset.copyFrom);
@@ -11,8 +19,7 @@ for (const button of document.querySelectorAll("[data-copy], [data-copy-from]"))
       source.closest("details").open = true;
       source.select();
     }
-    button.textContent = copied ? "Copied" : "Could not copy";
-    setTimeout(() => { button.textContent = label; }, 2000);
+    say(copied ? (source ? "Details copied" : "Link copied") : "Could not copy. Select the text instead.");
   });
 }
 
@@ -41,15 +48,31 @@ if (navigator.share) {
 
 for (const drop of document.querySelectorAll("[data-drop]")) {
   const input = drop.querySelector("input");
+  const name = drop.querySelector("[data-file-name]");
+  const size = drop.querySelector("[data-file-size]");
+  input.classList.add("sr-only"); // the whole area opens the file chooser
+
+  const show = () => {
+    const file = input.files[0];
+    if (!file) return;
+    name.textContent = file.name;
+    const mb = file.size / 1024 / 1024;
+    size.textContent = `${mb < 0.1 ? "Less than 0.1" : mb.toFixed(1)} MB. Choose again to change it.`;
+  };
+  input.addEventListener("change", show);
+  addEventListener("pageshow", show);
+
   for (const type of ["dragenter", "dragover"]) {
-    drop.addEventListener(type, (event) => { event.preventDefault(); drop.classList.add("over"); });
+    drop.addEventListener(type, (event) => { event.preventDefault(); drop.dataset.over = ""; });
   }
   for (const type of ["dragleave", "drop"]) {
-    drop.addEventListener(type, () => drop.classList.remove("over"));
+    drop.addEventListener(type, () => { delete drop.dataset.over; });
   }
   drop.addEventListener("drop", (event) => {
     event.preventDefault();
-    if (event.dataTransfer.files.length) input.files = event.dataTransfer.files;
+    if (!event.dataTransfer.files.length) return;
+    input.files = event.dataTransfer.files;
+    show();
   });
 }
 

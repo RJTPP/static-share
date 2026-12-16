@@ -1,9 +1,7 @@
 {{define "title"}}Settings{{end}}
 {{define "body"}}<h1>Settings</h1>
 {{template "error" .}}
-<h2>Change password</h2>
-<form method="post" action="/settings/password">
-<label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
-{{template "new-password" .}}<button>Change password</button></form>
-<h2>Log out</h2>
-<form method="post" action="/logout"><p>This logs out all your devices.</p><button>Log out</button></form>{{end}}
+<form class="panel grid gap-4 p-6" method="post" action="/settings/password"><h2>Change password</h2>
+<label class="label">Current password <input class="input" type="password" name="current" autocomplete="current-password" required></label>
+{{template "new-password" .}}<button class="btn">Change password</button></form>
+<form class="panel grid gap-4 p-6" method="post" action="/logout"><div><h2>Log out</h2><p class="text-dim">This logs out all your devices.</p></div><button class="btn btn-soft">Log out</button></form>{{end}}

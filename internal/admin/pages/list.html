@@ -1,11 +1,21 @@
 {{define "title"}}Your sites{{end}}
-{{define "body"}}<h1>Your sites</h1>
-<p><a class="button" href="/sites/new">New site</a></p>
-{{range .Waiting}}<p class="notice">“{{.Name}}” is waiting for your decision. <a href="/uploads/{{.ID}}">See what was found</a></p>{{end}}
-{{if .Sites}}<ul class="sites">
-{{range .Sites}}<li>
-<h2><a href="/sites/{{.ID}}">{{.Name}}</a></h2>
-<p class="hint">{{if .Enabled}}On{{else}}Off{{end}} · changed {{date .UpdatedAt}}</p>
-{{if .Enabled}}<p class="buttons"><button type="button" data-copy="{{.Link}}" hidden>Copy link</button></p>{{end}}
+{{define "nav"}}<header class="flex h-16 shrink-0 items-center justify-between"><strong>static-share</strong><a class="-mr-3 grid size-11 place-items-center rounded-sm text-main" href="/settings" aria-label="Settings" title="Settings">{{icon "adjust"}}</a></header>{{end}}
+{{define "width"}}max-w-2xl{{end}}
+{{define "body"}}
+{{range .Waiting}}<a class="flex items-center gap-3 rounded-md bg-warn px-5 py-3 font-semibold text-on-warn" href="/uploads/{{.ID}}"><span class="grow">“{{.Name}}” is waiting for your decision</span>{{icon "next"}}</a>{{end}}
+{{if .Sites}}
+<div class="flex items-center justify-between gap-4"><h1>Your sites</h1><a class="btn" href="/sites/new">{{icon "plus"}}New site</a></div>
+<ul class="panel overflow-hidden py-1.5">
+{{range .Sites}}<li class="relative flex items-center gap-4 py-3 pr-3 pl-5 hover:bg-field">
+{{template "tile" (tile . "size-13")}}
+<div class="min-w-0 grow"><h2><a class="after:absolute after:inset-0" href="/sites/{{.ID}}">{{.Name}}</a></h2>
+<p class="flex items-center gap-1.5 text-[.9375rem] text-dim [&_svg]:size-4">{{if .Gate}}{{icon "lock"}}<span class="sr-only">Has a {{if eq .Gate.Prompt "Password"}}password{{else}}question{{end}}.</span>{{end}}Changed {{date .UpdatedAt}}</p></div>
+{{if .Enabled}}<button class="relative grid size-11 shrink-0 place-items-center rounded-sm text-main hover:bg-soft" type="button" data-copy="{{.Link}}" aria-label="Copy the link to {{.Name}}" title="Copy link" hidden>{{icon "copy"}}</button>{{else}}<span class="mr-2 rounded-sm bg-soft px-3 py-1 text-sm font-semibold">Off</span>{{end}}
 </li>{{end}}
-</ul>{{else}}<p>You have no sites yet. Make one from a ZIP file or an HTML file.</p>{{end}}{{end}}
+</ul>
+{{else}}
+<div class="grid justify-items-center gap-6 py-[12dvh] text-center">{{scene "open"}}
+<div class="grid max-w-xs justify-items-center gap-3"><h1>Show something off</h1>
+<p class="text-dim">Upload a ZIP or an HTML file. You get a link to send to anyone.</p>
+<a class="btn mt-2" href="/sites/new">{{icon "plus"}}New site</a></div></div>
+{{end}}{{end}}

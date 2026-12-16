@@ -167,7 +167,7 @@ func TestSetup(t *testing.T) {
 	b.shows(b.post("/setup", "password", "short", "again", "short"), 422, "at least 12")
 	b.shows(b.post("/setup", "password", password, "again", password+"x"), 422, "not the same")
 	b.goesTo(b.post("/setup", "password", password, "again", password), "/")
-	b.shows(b.get("/"), 200, "no sites yet")
+	b.shows(b.get("/"), 200, "Show something off")
 
 	c := b.cookie
 	if c.Name != "__Host-owner" || !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteStrictMode || c.Path != "/" || c.Domain != "" {
@@ -288,7 +288,7 @@ func TestCreateSite(t *testing.T) {
 	b := loggedIn(t)
 	b.shows(b.get("/sites/new"), 200, "Up to 1 MB")
 	page := b.goesTo(b.upload("/sites", "Birthday.html", []byte("<p>hi"), "name", " My\nsite ", "alias", "My Project"), `/sites/[0-9a-f]{16}\?done=created`)
-	b.shows(b.get(page), 200, "Your site is ready", "My site", "https://share.example.com/s/my-project")
+	b.shows(b.get(page), 200, "My site is live", "https://share.example.com/s/my-project")
 	b.goesTo(b.upload("/sites", "Second site.zip", zipOf(t, file{name: "index.html", text: "x"})), `/sites/.+\?done=created`)
 	b.shows(b.get("/"), 200, "My site", "Second site")
 	if b.staged() != 0 {
@@ -335,7 +335,7 @@ func problemZip(t *testing.T) []byte {
 func TestFixAndPublish(t *testing.T) {
 	b := loggedIn(t)
 	check := b.goesTo(b.upload("/sites", "a.zip", problemZip(t), "name", "Site", "alias", "my-site"), "/uploads/[0-9a-f]{16}")
-	b.shows(b.get(check), 200, "not live yet", "Fix links for me", "Publish as is", "/gone.png", "Files in the ZIP: a.png, index.html")
+	b.shows(b.get(check), 200, "Not live yet", "Fix links for me", "Publish as is", "/gone.png", "Files in the ZIP: a.png, index.html")
 	if len(b.sites()) != 0 {
 		t.Fatal("the site is already live")
 	}
@@ -458,7 +458,7 @@ func TestSiteSettings(t *testing.T) {
 	}
 
 	b.goesTo(b.post(base+"/settings", "change", "off"), base+`\?done=off`)
-	b.shows(b.get(base), 200, "This site is off")
+	b.shows(b.get(base), 200, "is off")
 	b.goesTo(b.post(base+"/settings", "change", "on"), base+`\?done=on`)
 
 	b.goesTo(b.post(base+"/new-link"), base+`\?done=new-link`)
@@ -602,7 +602,7 @@ func TestPasswordChangedMeanwhile(t *testing.T) {
 
 func TestGateSettings(t *testing.T) {
 	b := loggedIn(t)
-	b.shows(b.get("/sites/new"), 200, "Who can open this site?")
+	b.shows(b.get("/sites/new"), 200, "Who can open it")
 	b.shows(b.upload("/sites", "a.html", []byte("x"), "who", "password"), 422, "Type the password")
 	b.shows(b.upload("/sites", "a.html", []byte("x"), "who", "question", "question", "Where?"), 422, "both the question and its answer", "Where?")
 	b.shows(b.upload("/sites", "a.html", []byte("x"), "who", "somebody"), 422, "Choose who")
@@ -615,9 +615,9 @@ func TestGateSettings(t *testing.T) {
 		t.Errorf("the answer does not match: %v", err)
 	}
 	base := "/sites/" + site.ID
-	b.shows(b.get(base), 200, "anyone who can answer “Where did we meet?”")
+	b.shows(b.get(base), 200, "Anyone who can answer “Where did we meet?”")
 	b.goesTo(b.post(base+"/settings", "change", "gate", "who", "password", "password", "Rosebud"), base+`\?done=gate`)
-	b.shows(b.get(base), 200, "anyone with the password.")
+	b.shows(b.get(base), 200, "Anyone with the password")
 	if page := b.get(base).Body.String(); strings.Contains(strings.ToLower(page), "rosebud") || strings.Contains(page, "scrypt") {
 		t.Error("the page shows the password")
 	}
@@ -632,6 +632,35 @@ func TestGateSettings(t *testing.T) {
 	for _, c := range b.sites() {
 		if c.Name == "Second" && c.Gate == nil {
 			t.Error("the site went live without its gate")
+		}
+	}
+}
+
+func TestSettingsPages(t *testing.T) {
+	b := loggedIn(t)
+	b.goesTo(b.upload("/sites", "a.html", []byte("x"), "name", "One"), "/sites/.+")
+	base := "/sites/" + b.sites()[0].ID
+	page := b.get(base).Body.String()
+	for path, text := range map[string]string{
+		"files": "Replace files", "who": "With a question", "alias": "Leave it empty", "name": "Only you see this",
+		"off": "until you turn the site on again", "new-link": "stops working at once", "delete": "cannot be undone",
+	} {
+		b.shows(b.get(base+"/"+path), 200, text, "One")
+		if !strings.Contains(page, `href="`+base+"/"+path+`"`) {
+			t.Errorf("the site's page has no link to %s", path)
+		}
+		b.shows(b.get("/sites/0000000000000000/"+path), 404)
+	}
+	// An error keeps the owner on the page where they were.
+	b.shows(b.post(base+"/settings", "change", "name", "name", ""), 422, "Give the site a name", "Only you see this")
+	b.shows(b.post(base+"/settings", "change", "gate", "who", "password"), 422, "Type the password", "With a question")
+	b.shows(b.post(base+"/settings", "change", "alias", "alias", "-"), 422, "3 to 40 letters", "Leave it empty")
+}
+
+func TestTile(t *testing.T) {
+	for name, want := range map[string]string{"portfolio": "P", "  (2026) trip": "2", "\u00e9t\u00e9": "\u00c9", "\u3053\u3093": "\u3053", "!!!": "\u2022", "": "\u2022"} {
+		if letter, tone := tile(name, "00112233445566aa"); letter != want || tone < 0 || tone >= tones {
+			t.Errorf("%q: %q, %d", name, letter, tone)
 		}
 	}
 }

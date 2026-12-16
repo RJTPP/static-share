@@ -28,7 +28,7 @@ func stage(t *testing.T, s *Store, text string) string {
 
 func create(t *testing.T, s *Store, name string) *Site {
 	t.Helper()
-	c, err := s.Create(name, nil, stage(t, s, name))
+	c, err := s.Create(NewID(), name, nil, stage(t, s, name))
 	if err != nil {
 		t.Fatal(err)
 	}

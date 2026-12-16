@@ -13,8 +13,10 @@ import (
 	"path"
 	"strings"
 	"time"
+	"unicode"
 
 	"static-share/internal/store"
+	"static-share/internal/web"
 )
 
 //go:embed pages static
@@ -34,8 +36,30 @@ func (v view) with(name string, value any) view {
 
 var pages = func() map[string]*template.Template {
 	funcs := template.FuncMap{
-		"date":  func(t time.Time) string { return t.Format("2 January 2006") },
-		"asset": func(name string) string { return "/static/" + name + "?v=" + assetVersion },
+		"date": func(t time.Time) string {
+			if t.Year() == time.Now().UTC().Year() {
+				return t.Format("2 January")
+			}
+			return t.Format("2 January 2006")
+		},
+		"icon": web.Icon,
+		// These gather values for a small template that is used in several places.
+		"tile": func(of any, size string) view {
+			if s, ok := of.(siteView); ok {
+				return view{"Letter": s.Letter, "Tone": s.Tone, "Size": size, "Off": !s.Enabled}
+			}
+			v := of.(view)
+			return view{"Letter": v["Letter"], "Tone": v["Tone"], "Size": size, "Off": false}
+		},
+		"option": func(value, text, hint, chosen string) view {
+			return view{"Value": value, "Text": text, "Hint": hint, "On": value == chosen}
+		},
+		"row": func(icon, text, hint, href string) view {
+			return view{"Icon": icon, "Text": text, "Hint": hint, "Href": href, "Danger": false}
+		},
+		"danger": func(row view) view { return row.with("Danger", true) },
+		"scene":  web.Scene,
+		"asset":  func(name string) string { return "/static/" + name + "?v=" + assetVersion },
 	}
 	layout := template.Must(template.New("layout.html").Funcs(funcs).ParseFS(assets, "pages/layout.html"))
 	all := map[string]*template.Template{}
@@ -103,7 +127,13 @@ type siteView struct {
 	*store.Site
 	Link      string // the one to share
 	Permanent string
+	Short     string // Link without https://
+	Letter    string // for the tile
+	Tone      int    // the tile's colour
 }
+
+// tones is how many tile colours there are in the stylesheet.
+const tones = 6
 
 func (h *Handler) view(c *store.Site) siteView {
 	base := h.cfg.ShareURL.String() + "/s/"
@@ -112,5 +142,23 @@ func (h *Handler) view(c *store.Site) siteView {
 	if c.Alias != "" {
 		v.Link = base + c.Alias
 	}
+	v.Short = strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(v.Link, "https://"), "http://"), "/")
+	v.Letter, v.Tone = tile(c.Name, c.ID)
 	return v
+}
+
+// tile picks a letter from the name and a colour from the id, which never changes.
+func tile(name, id string) (string, int) {
+	letter := "•"
+	for _, r := range name {
+		if unicode.IsLetter(r) || unicode.IsNumber(r) {
+			letter = string(unicode.ToUpper(r))
+			break
+		}
+	}
+	sum := 0
+	for _, b := range []byte(id) {
+		sum += int(b)
+	}
+	return letter, sum % tones
 }

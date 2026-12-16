@@ -1,0 +1,8 @@
+{{define "title"}}Name{{end}}
+{{define "back"}}{{template "site-back" .}}{{end}}
+{{define "back-name"}}{{.Site.Name}}{{end}}
+{{define "body"}}<h1>Name</h1>
+{{template "error" .}}
+<form class="grid gap-4" method="post" action="/sites/{{.Site.ID}}/settings"><input type="hidden" name="change" value="name">
+<div class="panel p-5"><label class="label">Name <input class="input font-normal" name="name" maxlength="100" value="{{.Site.Name}}" required><span class="hint">Only you see this.</span></label></div>
+<button class="btn">Save</button></form>{{end}}

@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -76,7 +77,7 @@ func (h *Handler) replace(w http.ResponseWriter, r *http.Request) {
 		up.SiteID, up.Name = site.ID, site.Name
 		err = h.checkUpload(w, r, up)
 	}
-	h.uploadFailed(w, r, up, err, "site", h.siteView(site))
+	h.uploadFailed(w, r, up, err, "files", h.siteView(site))
 }
 
 // receive reads the upload form. The file goes straight to disk.
@@ -190,7 +191,7 @@ func (h *Handler) publish(up *upload) (string, error) {
 		h.uploads.remove(up.ID)
 		return "/sites/" + up.SiteID + "?done=replaced", nil
 	}
-	site, err := h.sites.Create(up.Name, up.Gate, up.files())
+	site, err := h.sites.Create(up.ID, up.Name, up.Gate, up.files())
 	if err != nil {
 		return "", err
 	}
@@ -248,7 +249,9 @@ func (h *Handler) uploadPage(w http.ResponseWriter, r *http.Request) {
 	}
 	const shown = 50
 	first := func(p []check.Problem) []check.Problem { return p[:min(len(p), shown)] }
+	letter, tone := tile(up.Name, cmp.Or(up.SiteID, up.ID))
 	h.render(w, 200, "check", view{
+		"Letter": letter, "Tone": tone,
 		"Upload": up, "Changes": up.Changes[:min(len(up.Changes), shown)], "More": len(up.Report.Problems) > 3*shown || up.Report.More > 0,
 		"Fixable": first(fixable), "Script": first(script), "Missing": first(missing),
 		"Shown": shown, "ForAI": up.Report.ForAI(),
@@ -303,7 +306,7 @@ func (h *Handler) recheck(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		err = h.checkUpload(w, r, up)
 	}
-	h.uploadFailed(w, r, up, err, "site", h.siteView(site))
+	h.uploadFailed(w, r, up, err, "files", h.siteView(site))
 }
 
 func (h *Handler) siteView(c *store.Site) view {
@@ -332,19 +335,33 @@ func (h *Handler) sitePage(w http.ResponseWriter, r *http.Request) {
 	h.render(w, 200, "site", v)
 }
 
+// siteSubPage shows one of the site's settings on a page of its own.
+func (h *Handler) siteSubPage(page string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		site, err := h.sites.Get(r.PathValue("id"))
+		if err != nil {
+			h.failed(w, r, err)
+			return
+		}
+		h.render(w, 200, page, h.siteView(site))
+	}
+}
+
 // changeSite saves one of the site's settings. Each has its own small form.
 func (h *Handler) changeSite(w http.ResponseWriter, r *http.Request) {
-	id, form, done := r.PathValue("id"), h.form(w, r), "saved"
+	id, form, page, done := r.PathValue("id"), h.form(w, r), "site", "saved"
 	extra := view{}
 	var err error
 	switch form.Get("change") {
 	case "name":
+		page = "name"
 		if name := cleanName(form.Get("name")); name == "" {
 			err = userError("Give the site a name. Only you see it.")
 		} else {
 			err = h.sites.SetName(id, name)
 		}
 	case "alias":
+		page = "alias"
 		alias := cleanAlias(form.Get("alias"))
 		err = h.sites.SetAlias(id, alias, form.Get("move-from"))
 		var taken *store.AliasTakenError
@@ -355,6 +372,7 @@ func (h *Handler) changeSite(w http.ResponseWriter, r *http.Request) {
 			err = badAlias
 		}
 	case "gate":
+		page = "who"
 		var gate *store.Gate
 		if gate, err = readGate(form); err == nil {
 			done, err = "gate", h.sites.SetGate(id, gate)
@@ -366,11 +384,11 @@ func (h *Handler) changeSite(w http.ResponseWriter, r *http.Request) {
 	default:
 		err = userError("Nothing was changed. Go back and try again.")
 	}
-	h.changed(w, r, id, done, extra, err)
+	h.changed(w, r, id, page, done, extra, err)
 }
 
-// changed shows the site again after a change, with the error if there was one.
-func (h *Handler) changed(w http.ResponseWriter, r *http.Request, id, done string, extra view, err error) {
+// changed shows the site after a change, or the same page again with the error.
+func (h *Handler) changed(w http.ResponseWriter, r *http.Request, id, page, done string, extra view, err error) {
 	var own userError
 	if errors.As(err, &own) {
 		site, getErr := h.sites.Get(id)
@@ -382,7 +400,7 @@ func (h *Handler) changed(w http.ResponseWriter, r *http.Request, id, done strin
 		for name, value := range extra {
 			v[name] = value
 		}
-		h.render(w, http.StatusUnprocessableEntity, "site", v)
+		h.render(w, http.StatusUnprocessableEntity, page, v)
 		return
 	}
 	if err != nil {
@@ -395,7 +413,7 @@ func (h *Handler) changed(w http.ResponseWriter, r *http.Request, id, done strin
 func (h *Handler) newLink(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	_, err := h.sites.NewLink(id, h.form(w, r).Get("drop-alias") == "yes")
-	h.changed(w, r, id, "new-link", nil, err)
+	h.changed(w, r, id, "new-link", "new-link", nil, err)
 }
 
 func (h *Handler) deleteSite(w http.ResponseWriter, r *http.Request) {

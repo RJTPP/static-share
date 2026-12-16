@@ -38,6 +38,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/healthz":
 		w.Header().Set("Cache-Control", "no-store")
 		w.Write([]byte("ok\n"))
+	case r.URL.Path == web.FontPath:
+		web.ServeFont(w)
 	case strings.HasPrefix(r.URL.Path, "/s/"):
 		h.site(w, r)
 	case strings.HasPrefix(r.URL.Path, "/unlock/"):
@@ -114,8 +116,9 @@ func redirect(w http.ResponseWriter, r *http.Request, token, escapedPath string)
 
 var unavailablePage = web.NewVisitorPage(`
 {{define "title"}}This page isn’t available{{end}}
-{{define "body"}}<h1>This page isn’t available</h1>
-<p>The link may have changed. Ask the person who sent it for a new one.</p>{{end}}`)
+{{define "body"}}{{scene "gone"}}
+<div class="grid gap-3"><h1>This page isn’t available</h1>
+<p class="text-dim">The link may have changed. Ask the person who sent it for a new one.</p></div>{{end}}`)
 
 // unavailable gives the same answer for an unknown link, an old one and a site that is off.
 func (h *Handler) unavailable(w http.ResponseWriter, err error) {

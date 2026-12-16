@@ -20,11 +20,12 @@ const (
 
 var gatePage = web.NewVisitorPage(`
 {{define "title"}}This page is private{{end}}
-{{define "body"}}<form method="post" action="/unlock/{{.Token}}">
+{{define "body"}}{{scene "gate"}}
+<form class="panel grid w-full gap-4 p-6" method="post" action="/unlock/{{.Token}}">
 <h1><label for="answer">{{.Prompt}}</label></h1>
-{{with .Error}}<p role="alert">{{.}}</p>{{end}}
-<p><input id="answer" name="answer" type="{{if .Password}}password{{else}}text{{end}}" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="1000" required autofocus></p>
-<button>Open</button>
+<input id="answer" class="input text-center{{if .Error}} border-bad{{end}}" name="answer" type="{{if .Password}}password{{else}}text{{end}}"{{if .Error}} aria-describedby="problem"{{end}} autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="1000" required autofocus>
+{{with .Error}}<p id="problem" class="font-semibold text-bad" role="alert">{{.}}</p>{{end}}
+<button class="btn">Open</button>
 </form>{{end}}`)
 
 // gate asks the visitor for the answer.

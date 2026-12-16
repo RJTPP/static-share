@@ -1,6 +1,8 @@
 {{define "title"}}Create your password{{end}}
-{{define "nav"}}{{end}}
-{{define "body"}}<h1>Create your password</h1>
-<p>Welcome. This password protects the page where you add and change sites.</p>
+{{define "nav"}}<!-- none; an empty block would not replace the usual one -->{{end}}
+{{define "width"}}max-w-md{{end}}
+{{define "place"}}min-h-dvh content-center pt-10{{end}}
+{{define "body"}}<div class="justify-self-center">{{scene "open"}}</div>
+<div class="grid gap-2 text-center"><h1>Welcome to static-share</h1><p class="text-dim">Create a password. It protects the pages where you add and change sites.</p></div>
 {{template "error" .}}
-<form method="post" action="/setup">{{template "new-password" .}}<button>Create password</button></form>{{end}}
+<form class="panel grid gap-4 p-6" method="post" action="/setup">{{template "new-password" .}}<button class="btn">Create password</button></form>{{end}}

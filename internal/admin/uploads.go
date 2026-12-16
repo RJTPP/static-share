@@ -1,8 +1,6 @@
 package admin
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -30,7 +28,7 @@ const (
 //	admin/staging/<id>/upload.json
 //	admin/staging/<id>/files/    or fixed/, after a fix
 type upload struct {
-	ID        string         `json:"-"`
+	ID        string         `json:"-"`                // also the id of the new site, if it becomes one
 	SiteID    string         `json:"siteId,omitempty"` // empty for a new site
 	Recheck   bool           `json:"recheck,omitempty"`
 	Version   string         `json:"version,omitempty"` // what a recheck copied
@@ -70,9 +68,7 @@ func openUploads(root *os.Root) (*uploads, error) {
 
 // begin makes a folder for a new upload.
 func (u *uploads) begin() (*upload, error) {
-	id := make([]byte, 8)
-	rand.Read(id)
-	up := &upload{ID: hex.EncodeToString(id), CreatedAt: time.Now().UTC().Truncate(time.Second)}
+	up := &upload{ID: store.NewID(), CreatedAt: time.Now().UTC().Truncate(time.Second)}
 	return up, u.root.Mkdir(path.Join(stagingDir, up.ID), 0o700)
 }
 

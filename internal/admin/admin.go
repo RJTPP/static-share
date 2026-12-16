@@ -57,6 +57,9 @@ func New(cfg *config.Config, sites *store.Store) (*Handler, error) {
 	h.mux.HandleFunc("GET /sites/new", h.newPage)
 	h.mux.HandleFunc("POST /sites", h.create)
 	h.mux.HandleFunc("GET /sites/{id}", h.sitePage)
+	for _, page := range []string{"files", "who", "alias", "name", "off", "new-link", "delete"} {
+		h.mux.HandleFunc("GET /sites/{id}/"+page, h.siteSubPage(page))
+	}
 	h.mux.HandleFunc("POST /sites/{id}/files", h.replace)
 	h.mux.HandleFunc("POST /sites/{id}/check", h.recheck)
 	h.mux.HandleFunc("POST /sites/{id}/settings", h.changeSite)
@@ -78,7 +81,7 @@ func (h *Handler) ClearUploads() { h.uploads.clear(false) }
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	head := w.Header()
 	head.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "+
-		"connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+		"font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 	head.Set("Cache-Control", "no-store")
 	head.Set("Referrer-Policy", "same-origin")
 	head.Set("X-Content-Type-Options", "nosniff")
@@ -87,6 +90,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.URL.Path == "/healthz":
 		w.Write([]byte("ok\n"))
+		return
+	case r.URL.Path == web.FontPath:
+		web.ServeFont(w)
 		return
 	case strings.HasPrefix(r.URL.Path, "/static/"):
 		static(w, r)

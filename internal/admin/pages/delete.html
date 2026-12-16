@@ -1,0 +1,9 @@
+{{define "title"}}Delete{{end}}
+{{define "back"}}{{template "site-back" .}}{{end}}
+{{define "back-name"}}{{.Site.Name}}{{end}}
+{{define "body"}}<h1>Delete</h1>
+{{template "error" .}}
+<form class="grid gap-4" method="post" action="/sites/{{.Site.ID}}/delete">
+<p class="panel p-5">This deletes <strong>{{.Site.Name}}</strong> and its files, and its link stops working. This cannot be undone.</p>
+<button class="btn bg-bad text-panel">Delete for good</button>
+<a class="btn btn-soft" href="/sites/{{.Site.ID}}">Keep it</a></form>{{end}}

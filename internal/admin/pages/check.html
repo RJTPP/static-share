@@ -1,28 +1,28 @@
 {{define "title"}}Check {{.Upload.Name}}{{end}}
-{{define "problems"}}<details><summary>Show where</summary><ul>{{range .}}<li>{{.File}}, line {{.Line}}: <code>{{.Link}}</code></li>{{end}}</ul></details>{{end}}
+{{define "problems"}}<details class="group"><summary class="flex min-h-11 items-center gap-1 font-semibold underline-offset-4 hover:underline">Show where<span class="transition-transform group-open:rotate-90 motion-reduce:transition-none">{{icon "next"}}</span></summary><ul class="grid gap-1 pb-2 text-sm">{{range .}}<li>{{.File}}, line {{.Line}}: <strong>{{.Link}}</strong></li>{{end}}</ul></details>{{end}}
 {{define "body"}}{{$up := .Upload}}{{$action := printf "/uploads/%s/" $up.ID}}
-<h1>Check “{{$up.Name}}”</h1>
-<p>{{if $up.Recheck}}This site is live. Nothing changes unless you publish a fix.{{else if $up.SiteID}}The new files are not live yet. Visitors still see the old ones.{{else}}This site is not live yet.{{end}}</p>
+<div class="flex items-center gap-4">{{template "tile" (tile . "size-13")}}<div><h1>{{$up.Name}}</h1>
+<p class="text-dim">{{if $up.Recheck}}This site is live. Nothing changes unless you publish a fix.{{else if $up.SiteID}}Visitors still see the old files.{{else}}Not live yet.{{end}}</p></div></div>
 
-{{if $up.Fixed}}<section class="notice"><h2>{{$up.Changed}} {{if eq $up.Changed 1}}link was{{else}}links were{{end}} fixed</h2>
-<details><summary>Show what changed</summary><ul>{{range .Changes}}<li>{{.File}}, line {{.Line}}: <code>{{.From}}</code> is now <code>{{.To}}</code></li>{{end}}</ul></details></section>{{end}}
+{{if $up.Fixed}}<section class="rounded-lg bg-good p-5 text-on-good"><h2>{{$up.Changed}} {{if eq $up.Changed 1}}link was{{else}}links were{{end}} fixed</h2>
+<details class="group"><summary class="flex min-h-11 items-center gap-1 font-semibold">Show what changed<span class="transition-transform group-open:rotate-90 motion-reduce:transition-none">{{icon "next"}}</span></summary><ul class="grid gap-1 text-sm">{{range .Changes}}<li>{{.File}}, line {{.Line}}: <strong>{{.From}}</strong> is now <strong>{{.To}}</strong></li>{{end}}</ul></details></section>{{end}}
 
-{{if or .Fixable .Script}}<section><h2>This site may not look right on every phone</h2>
-{{with .Fixable}}<p>Some links start with “/”. They may not find their file once the site is shared. The app can fix these for you.</p>{{template "problems" .}}{{end}}
-{{with .Script}}<p>Some links that the app cannot change safely also start with “/”. They may still work. Open the site on a phone before you send it.</p>{{template "problems" .}}{{end}}
-</section>{{end}}
-{{with .Missing}}<section><h2>Some files are missing</h2>
+{{with .Fixable}}<section class="grid gap-3 rounded-lg bg-warn p-5 text-on-warn"><div><h2>Some links may not work on every phone</h2>
+<p>They start with “/” and may miss their file once the site is shared. The app can fix these for you.</p></div>
+<form method="post" action="{{$action}}fix"><button class="btn w-full">Fix links for me</button></form>{{template "problems" .}}</section>{{end}}
+{{with .Script}}<section class="grid gap-1 rounded-lg bg-warn p-5 text-on-warn"><h2>Some links the app cannot change</h2>
+<p>They are inside scripts and also start with “/”. They may still work. Open the site on a phone before you send it.</p>{{template "problems" .}}</section>{{end}}
+{{with .Missing}}<section class="grid gap-1 rounded-lg bg-miss p-5 text-on-miss"><h2>Some files are missing</h2>
 <p>The site uses files that are not in your upload. Those parts may stay empty.</p>{{template "problems" .}}</section>{{end}}
-{{if .More}}<p class="hint">There are more. Only the first ones are listed.</p>{{end}}
-{{if and $up.Fixed (not $up.Report.Problems)}}<p>Nothing else was found.</p>{{end}}
+{{if .More}}<p class="hint px-5">There are more. Only the first ones are listed.</p>{{end}}
+{{if and $up.Fixed (not $up.Report.Problems)}}<p class="px-5 text-dim">Nothing else was found.</p>{{end}}
 
-<div class="buttons">
-{{if .Fixable}}<form method="post" action="{{$action}}fix"><button>Fix links for me</button></form>{{end}}
-{{if or $up.Fixed (not $up.Recheck)}}<form method="post" action="{{$action}}publish"><button>{{if $up.Fixed}}Publish{{else}}Publish as is{{end}}</button></form>{{end}}
-<form method="post" action="{{$action}}cancel"><button>{{if and $up.Recheck (not $up.Fixed)}}Back{{else}}Cancel{{end}}</button></form>
-</div>
+{{if $up.Report.Problems}}<section class="panel grid gap-3 p-5"><div><h2>Not sure what this means?</h2>
+<p class="text-dim">Copy an explanation and paste it into any AI assistant. It includes file names and short pieces of your site, but not its link.</p></div>
+<button class="btn btn-soft" type="button" data-copy-from="#for-ai" hidden>{{icon "spark"}}Copy details for AI</button>
+<details class="group"><summary class="flex min-h-11 items-center gap-1 font-semibold text-main">Show the text<span class="transition-transform group-open:rotate-90 motion-reduce:transition-none">{{icon "next"}}</span></summary><textarea id="for-ai" class="input h-72 py-3 text-sm" readonly aria-label="Details for AI">{{.ForAI}}</textarea></details></section>{{end}}
 
-{{if $up.Report.Problems}}<section><h2>Get help from an AI assistant</h2>
-<p>Paste this text into any AI assistant. It explains the problem for you. It includes file names and short pieces of your site, but not its link.</p>
-<p><button type="button" data-copy-from="#for-ai" hidden>Copy details for AI</button></p>
-<details><summary>Show the text</summary><textarea id="for-ai" rows="14" readonly>{{.ForAI}}</textarea></details></section>{{end}}{{end}}
+<div class="flex flex-wrap gap-3 *:grow">
+{{if or $up.Fixed (not $up.Recheck)}}<form method="post" action="{{$action}}publish"><button class="btn {{if not $up.Fixed}}btn-soft{{end}} w-full">{{if $up.Fixed}}Publish{{else}}Publish as is{{end}}</button></form>{{end}}
+<form method="post" action="{{$action}}cancel"><button class="btn w-full bg-transparent text-main">{{if and $up.Recheck (not $up.Fixed)}}Back{{else}}Cancel{{end}}</button></form>
+</div>{{end}}
