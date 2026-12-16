@@ -1,4 +1,4 @@
-# Card data and settings from running the app
+# Site data and settings from running the app
 /data/
 .env
 .env.*

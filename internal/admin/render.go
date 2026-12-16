@@ -83,14 +83,14 @@ var notices = map[string]string{
 	"password": "Your password was changed. Other devices have been logged out.",
 	"saved":    "Saved.",
 	"replaced": "The new files are live. The link is the same.",
-	"gate":     "Saved. This applies to everyone from now on, including people who opened the card before.",
-	"on":       "The card is on. Its link works again.",
-	"off":      "The card is off. Its link shows “This page isn’t available”.",
-	"new-link": "The card has a new link. The old one no longer works.",
-	"deleted":  "The card was deleted.",
+	"gate":     "Saved. This applies to everyone from now on, including people who opened the site before.",
+	"on":       "The site is on. Its link works again.",
+	"off":      "The site is off. Its link shows “This page isn’t available”.",
+	"new-link": "The site has a new link. The old one no longer works.",
+	"deleted":  "The site was deleted.",
 	"checked":  "No problems found.",
 	"canceled": "Cancelled. Nothing was changed.",
-	"no-alias": "The card is live, but its readable link could not be used. Choose another one below.",
+	"no-alias": "The site is live, but its readable link could not be used. Choose another one below.",
 }
 
 // notice picks the message for the result of the last action.
@@ -98,16 +98,16 @@ func (h *Handler) notice(r *http.Request) view {
 	return view{"Notice": notices[r.URL.Query().Get("done")], "Created": r.URL.Query().Get("done") == "created"}
 }
 
-// cardView is a card with its addresses.
-type cardView struct {
-	*store.Card
+// siteView is a site with its addresses.
+type siteView struct {
+	*store.Site
 	Link      string // the one to share
 	Permanent string
 }
 
-func (h *Handler) view(c *store.Card) cardView {
+func (h *Handler) view(c *store.Site) siteView {
 	base := h.cfg.ShareURL.String() + "/s/"
-	v := cardView{Card: c, Permanent: base + c.Token + "/"}
+	v := siteView{Site: c, Permanent: base + c.Token + "/"}
 	v.Link = v.Permanent
 	if c.Alias != "" {
 		v.Link = base + c.Alias

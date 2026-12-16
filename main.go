@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"net/http"
 	"os"
@@ -16,9 +17,11 @@ import (
 
 const usage = `Usage: static-share <command>
 
-  client        serve cards to visitors
+  client        serve sites to visitors
   admin         serve the owner's pages
-  healthcheck   ask the server in this container if it is running`
+  healthcheck   ask the server in this container if it is running
+  forget-password
+                remove the owner's password, so a new one can be created`
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -38,6 +41,8 @@ func run(args []string) error {
 		return runAdmin()
 	case "healthcheck":
 		return healthcheck()
+	case "forget-password":
+		return forgetPassword()
 	}
 	return fmt.Errorf("unknown command %q\n\n%s", args[0], usage)
 }
@@ -47,13 +52,13 @@ func runClient() error {
 	if err != nil {
 		return err
 	}
-	cards, err := store.OpenReader(cfg.SharesDir())
+	sites, err := store.OpenReader(cfg.SharesDir())
 	if err != nil {
 		return err
 	}
-	defer cards.Close()
+	defer sites.Close()
 	return web.Serve(&http.Server{
-		Addr: cfg.Listen, Handler: client.New(cfg, cards),
+		Addr: cfg.Listen, Handler: client.New(cfg, sites),
 		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
 		WriteTimeout: time.Hour, // a long video on a slow connection
 		IdleTimeout:  2 * time.Minute,
@@ -65,12 +70,12 @@ func runAdmin() error {
 	if err != nil {
 		return err
 	}
-	cards, err := store.Open(cfg.DataDir)
+	sites, err := store.Open(cfg.DataDir)
 	if err != nil {
 		return err
 	}
-	defer cards.Close()
-	handler, err := admin.New(cfg, cards)
+	defer sites.Close()
+	handler, err := admin.New(cfg, sites)
 	if err != nil {
 		return err
 	}
@@ -86,4 +91,12 @@ func runAdmin() error {
 		WriteTimeout:      time.Hour,
 		IdleTimeout:       2 * time.Minute,
 	})
+}
+
+func forgetPassword() error {
+	if err := admin.ForgetPassword(cmp.Or(os.Getenv("DATA_DIR"), "/data")); err != nil {
+		return err
+	}
+	fmt.Println("The password is gone. Open the owner's address now and create a new one.")
+	return nil
 }

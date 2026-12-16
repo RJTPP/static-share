@@ -23,7 +23,7 @@ fieldset { border: 1px solid var(--line); border-radius: .375rem; margin: 0 0 1r
 .link { font-size: 1.125rem; }
 .drop { border: 2px dashed var(--line); border-radius: .375rem; padding: 1rem; }
 .drop.over { background: var(--soft); }
-.cards { list-style: none; padding: 0; }
-.cards li { border-top: 1px solid var(--line); padding: 1rem 0; }
+.sites { list-style: none; padding: 0; }
+.sites li { border-top: 1px solid var(--line); padding: 1rem 0; }
 progress { width: 100%; }
 summary { cursor: pointer; padding: .5rem 0; }

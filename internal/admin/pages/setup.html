@@ -1,6 +1,6 @@
 {{define "title"}}Create your password{{end}}
 {{define "nav"}}{{end}}
 {{define "body"}}<h1>Create your password</h1>
-<p>Welcome. This password protects the page where you add and change cards.</p>
+<p>Welcome. This password protects the page where you add and change sites.</p>
 {{template "error" .}}
 <form method="post" action="/setup">{{template "new-password" .}}<button>Create password</button></form>{{end}}

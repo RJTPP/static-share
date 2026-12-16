@@ -75,12 +75,12 @@ func TestFix(t *testing.T) {
 		{"base in a nested page", "pics/p.html", `<base href="/"><img src="/a.png">`, `<base href="../"><img src="a.png">`},
 
 		{"relative", "index.html", `<img src="a.png"><a href="about.html#x">`, ""},
-		{"other sites", "index.html", `<a href="//cdn.example/a.png"><a href="https://a.example/a.png"><a href="mailto:a@a.example">`, ""},
-		{"not in the card", "index.html", `<img src="/missing.png">`, ""},
+		{"other websites", "index.html", `<a href="//cdn.example/a.png"><a href="https://a.example/a.png"><a href="mailto:a@a.example">`, ""},
+		{"not in the site", "index.html", `<img src="/missing.png">`, ""},
 		{"inside a script", "index.html", `<script>load("/a.png")</script>`, ""},
 		{"inside a comment", "index.html", `<!-- <img src="/a.png"> -->`, ""},
 		{"plain text", "index.html", `<p>src="/a.png"</p>`, ""},
-		{"base on another site", "index.html", `<base href="https://a.example/"><img src="/a.png">`, ""},
+		{"base on another website", "index.html", `<base href="https://a.example/"><img src="/a.png">`, ""},
 		{"attribute that is not a link", "index.html", `<img alt="/a.png" data-src="/a.png">`, ""},
 		{"script file", "x.js", `load("/a.png")`, ""},
 	}

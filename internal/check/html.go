@@ -261,7 +261,7 @@ func (f *file) cssLink(token string, before, after, at int, where string, canFix
 // scriptPaths matches text in quotes that starts with one slash.
 var scriptPaths = regexp.MustCompile("[\"'`](/[^/\"'`\\s\\\\][^\"'`\\s\\\\]{0,300})[\"'`]")
 
-// script finds the paths of the card's files in JavaScript.
+// script finds the paths of the site's files in JavaScript.
 func (f *file) script(at int, text []byte) {
 	for _, m := range scriptPaths.FindAllSubmatchIndex(text, -1) {
 		address := string(text[m[2]:m[3]])

@@ -1,11 +1,11 @@
-// Package store keeps cards as plain files.
+// Package store keeps sites as plain files.
 //
-//	shares/links/<token>      holds the card's id
-//	shares/aliases/<alias>    holds the card's id
-//	shares/cards/<id>/card.json
-//	shares/cards/<id>/files/<version>/
+//	shares/links/<token>      holds the site's id
+//	shares/aliases/<alias>    holds the site's id
+//	shares/sites/<id>/site.json
+//	shares/sites/<id>/files/<version>/
 //
-// card.json is the source of truth. The links and aliases folders are only an index.
+// site.json is the source of truth. The links and aliases folders are only an index.
 package store
 
 import (
@@ -18,11 +18,11 @@ import (
 	"time"
 )
 
-// ErrNotFound means there is no such card, link or alias.
+// ErrNotFound means there is no such site, link or alias.
 var ErrNotFound = errors.New("store: not found")
 
-// Card is one shared page or small site.
-type Card struct {
+// Site is one shared upload, with one page or many.
+type Site struct {
 	ID        string    `json:"id"`
 	Name      string    `json:"name"` // the owner's private label
 	Token     string    `json:"token"`
@@ -56,7 +56,7 @@ func ValidToken(s string) bool { return tokenPattern.MatchString(s) }
 // ValidAlias reports whether s can be used as an alias.
 func ValidAlias(s string) bool { return aliasPattern.MatchString(s) }
 
-// Reader looks up cards. It never writes, so it works on a read-only folder.
+// Reader looks up sites. It never writes, so it works on a read-only folder.
 type Reader struct {
 	root *os.Root
 	base string // path of the shares folder inside root
@@ -74,8 +74,8 @@ func OpenReader(sharesDir string) (*Reader, error) {
 // Close releases the folder.
 func (r *Reader) Close() error { return r.root.Close() }
 
-// ByToken finds the card with this permanent link.
-func (r *Reader) ByToken(token string) (*Card, error) {
+// ByToken finds the site with this permanent link.
+func (r *Reader) ByToken(token string) (*Site, error) {
 	if !ValidToken(token) {
 		return nil, ErrNotFound
 	}
@@ -86,8 +86,8 @@ func (r *Reader) ByToken(token string) (*Card, error) {
 	return c, err
 }
 
-// ByAlias finds the card with this alias.
-func (r *Reader) ByAlias(alias string) (*Card, error) {
+// ByAlias finds the site with this alias.
+func (r *Reader) ByAlias(alias string) (*Site, error) {
 	if !ValidAlias(alias) {
 		return nil, ErrNotFound
 	}
@@ -98,35 +98,35 @@ func (r *Reader) ByAlias(alias string) (*Card, error) {
 	return c, err
 }
 
-// Get finds a card by its id.
-func (r *Reader) Get(id string) (*Card, error) {
+// Get finds a site by its id.
+func (r *Reader) Get(id string) (*Site, error) {
 	if !idPattern.MatchString(id) {
 		return nil, ErrNotFound
 	}
-	b, err := r.root.ReadFile(r.path("cards", id, "card.json"))
+	b, err := r.root.ReadFile(r.path("sites", id, "site.json"))
 	if err != nil {
 		return nil, notFound(err)
 	}
-	var c Card
+	var c Site
 	if err := json.Unmarshal(b, &c); err != nil {
 		return nil, err
 	}
 	if c.ID != id {
-		return nil, errors.New("store: card.json has the wrong id")
+		return nil, errors.New("store: site.json has the wrong id")
 	}
 	return &c, nil
 }
 
-// Files opens the card's current files. Nothing outside that folder can be reached through it.
-func (r *Reader) Files(c *Card) (*os.Root, error) {
+// Files opens the site's current files. Nothing outside that folder can be reached through it.
+func (r *Reader) Files(c *Site) (*os.Root, error) {
 	if !idPattern.MatchString(c.ID) || c.Version == "" || path.Base(c.Version) != c.Version {
 		return nil, ErrNotFound
 	}
-	root, err := r.root.OpenRoot(r.path("cards", c.ID, "files", c.Version))
+	root, err := r.root.OpenRoot(r.path("sites", c.ID, "files", c.Version))
 	return root, notFound(err)
 }
 
-func (r *Reader) byIndex(index, name string) (*Card, error) {
+func (r *Reader) byIndex(index, name string) (*Site, error) {
 	id, err := r.root.ReadFile(r.path(index, name))
 	if err != nil {
 		return nil, notFound(err)

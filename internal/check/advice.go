@@ -11,7 +11,7 @@ const (
 )
 
 // ForAI describes the problems in plain text that the owner can paste into any AI assistant. It
-// says what the assistant cannot know, and holds nothing about how the card is shared.
+// says what the assistant cannot know, and holds nothing about how the site is shared.
 func (r *Report) ForAI() string {
 	var b strings.Builder
 	b.WriteString(`I'm sharing a small website as a ZIP file. It is served from a subfolder,

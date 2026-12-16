@@ -31,7 +31,7 @@ const (
 //	admin/staging/<id>/files/    or fixed/, after a fix
 type upload struct {
 	ID        string         `json:"-"`
-	CardID    string         `json:"cardId,omitempty"` // empty for a new card
+	SiteID    string         `json:"siteId,omitempty"` // empty for a new site
 	Recheck   bool           `json:"recheck,omitempty"`
 	Version   string         `json:"version,omitempty"` // what a recheck copied
 	Name      string         `json:"name"`
@@ -92,7 +92,7 @@ func (u *uploads) receive(up *upload, r io.Reader, fileName string) error {
 	return u.root.Remove(temp)
 }
 
-// copyFiles copies a card's files to dir, a new folder.
+// copyFiles copies a site's files to dir, a new folder.
 func (u *uploads) copyFiles(files *os.Root, dir string) error {
 	if err := u.root.Mkdir(dir, 0o755); err != nil {
 		return err
@@ -235,6 +235,12 @@ func (u *uploads) clear(starting bool) {
 			u.mu.Lock()
 			u.remove(up.ID)
 			u.mu.Unlock()
+		} else if starting { // a fix that stopped halfway leaves the folder that does not count
+			other := *up
+			other.Fixed = !up.Fixed
+			if err := u.root.RemoveAll(other.files()); err != nil {
+				slog.Error("could not remove files left by a fix", "error", err)
+			}
 		}
 	}
 }

@@ -17,11 +17,11 @@ import (
 	"static-share/internal/web"
 )
 
-// serveFile sends one file of the card. name is the decoded path after /s/<token>/.
-func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, card *store.Card, name string) {
-	files, err := h.cards.Files(card)
+// serveFile sends one file of the site. name is the decoded path after /s/<token>/.
+func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, site *store.Site, name string) {
+	files, err := h.sites.Files(site)
 	if err != nil {
-		slog.Error("could not open a card's files", "card", card.ID, "error", err)
+		slog.Error("could not open a site's files", "site", site.ID, "error", err)
 		h.unavailable(w, nil)
 		return
 	}
@@ -30,15 +30,15 @@ func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, card *store.
 	f, found, err := find(files, name)
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
-			slog.Error("could not open a file", "card", card.ID, "error", err)
+			slog.Error("could not open a file", "site", site.ID, "error", err)
 		}
-		h.missing(w)
+		h.missingIn(w, files)
 		return
 	}
 	defer f.Close()
 	if found == "" { // a folder without its final slash
 		_, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.EscapedPath(), "/s/"), "/")
-		redirect(w, r, card.Token, rest+"/")
+		redirect(w, r, site.Token, rest+"/")
 		return
 	}
 
@@ -47,8 +47,27 @@ func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, card *store.
 	head.Set("Cache-Control", "private, no-cache")
 	head.Set("Content-Type", contentType(found))
 	// A version's files never change, so the version identifies the content of each address.
-	head.Set("ETag", `"`+card.Version+`"`)
+	head.Set("ETag", `"`+site.Version+`"`)
 	http.ServeContent(w, r, "", time.Time{}, f)
+}
+
+// missingIn answers for a file that is not in the site, with the site's own 404.html if it has one.
+func (h *Handler) missingIn(w http.ResponseWriter, files *os.Root) {
+	info, err := files.Stat("404.html")
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 1<<20 {
+		h.missing(w)
+		return
+	}
+	page, err := files.ReadFile("404.html")
+	if err != nil {
+		h.missing(w)
+		return
+	}
+	web.PrivateHeaders(w.Header())
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", contentType("404.html"))
+	w.WriteHeader(http.StatusNotFound)
+	w.Write(page)
 }
 
 // find opens the file for a path: the file itself, a folder's index.html, or name.html. It
@@ -91,7 +110,7 @@ func find(files *os.Root, name string) (*os.File, string, error) {
 	return f, name, nil
 }
 
-// types lists the formats that cards use. Go's own list depends on files that the container does
+// types lists the formats that sites use. Go's own list depends on files that the container does
 // not have.
 var types = map[string]string{
 	".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8",

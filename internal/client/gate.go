@@ -28,71 +28,71 @@ var gatePage = web.NewVisitorPage(`
 </form>{{end}}`)
 
 // gate asks the visitor for the answer.
-func (h *Handler) gate(w http.ResponseWriter, card *store.Card, status int, problem string) {
+func (h *Handler) gate(w http.ResponseWriter, site *store.Site, status int, problem string) {
 	gatePage.Write(w, status, map[string]any{
-		"Token": card.Token, "Prompt": card.Gate.Prompt, "Error": problem,
-		"Password": card.Gate.Prompt == store.PasswordPrompt,
+		"Token": site.Token, "Prompt": site.Gate.Prompt, "Error": problem,
+		"Password": site.Gate.Prompt == store.PasswordPrompt,
 	})
 }
 
-func (h *Handler) unlocked(r *http.Request, card *store.Card) bool {
-	if card.Gate == nil {
+func (h *Handler) unlocked(r *http.Request, site *store.Site) bool {
+	if site.Gate == nil {
 		return true
 	}
 	c, err := r.Cookie(unlockCookie)
-	return err == nil && auth.Signed(card.UnlockKey, "card "+card.ID, c.Value, time.Now())
+	return err == nil && auth.Signed(site.UnlockKey, "site "+site.ID, c.Value, time.Now())
 }
 
 // unlock checks an answer sent from the gate page.
 func (h *Handler) unlock(w http.ResponseWriter, r *http.Request) {
-	card, err := h.cards.ByToken(strings.TrimPrefix(r.URL.Path, "/unlock/"))
-	if err != nil || !card.Enabled {
+	site, err := h.sites.ByToken(strings.TrimPrefix(r.URL.Path, "/unlock/"))
+	if err != nil || !site.Enabled {
 		h.unavailable(w, err)
 		return
 	}
-	// Going back to this address, or a gate that was just removed, leads to the card.
-	if r.Method != http.MethodPost || card.Gate == nil {
-		h.toCard(w, card)
+	// Going back to this address, or a gate that was just removed, leads to the site.
+	if r.Method != http.MethodPost || site.Gate == nil {
+		h.toSite(w, site)
 		return
 	}
-	visitor, all := card.ID+" "+auth.Visitor(r, h.cfg.Proxies), card.ID
+	visitor, all := site.ID+" "+auth.Visitor(r, h.cfg.Proxies), site.ID
 	if !h.perVisitor.Take(visitor) {
-		h.gate(w, card, http.StatusTooManyRequests, "That was a lot of tries. Wait 15 minutes, then try again.")
+		h.gate(w, site, http.StatusTooManyRequests, "That was a lot of tries. Wait 15 minutes, then try again.")
 		return
 	}
-	if !h.perCard.Take(all) {
-		h.gate(w, card, http.StatusTooManyRequests, "There were a lot of tries. Wait an hour, then try again.")
+	if !h.perSite.Take(all) {
+		h.gate(w, site, http.StatusTooManyRequests, "There were a lot of tries. Wait an hour, then try again.")
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxAnswer)
 	right := false
 	if err := r.ParseForm(); err == nil {
-		right, err = auth.Verify(auth.CleanAnswer(r.PostForm.Get("answer")), card.Gate.AnswerHash)
+		right, err = auth.Verify(auth.CleanAnswer(r.PostForm.Get("answer")), site.Gate.AnswerHash)
 		if err != nil {
-			slog.Error("could not check an answer", "card", card.ID, "error", err)
+			slog.Error("could not check an answer", "site", site.ID, "error", err)
 			http.Error(w, "Something went wrong. Try again later.", http.StatusInternalServerError)
 			return
 		}
 	} else if tooBig := (*http.MaxBytesError)(nil); !errors.As(err, &tooBig) {
-		slog.Warn("could not read an answer", "card", card.ID)
+		slog.Warn("could not read an answer", "site", site.ID)
 	}
 	if !right {
-		h.gate(w, card, http.StatusForbidden, "That’s not it. Try again.")
+		h.gate(w, site, http.StatusForbidden, "That’s not it. Try again.")
 		return
 	}
 	h.perVisitor.GiveBack(visitor)
-	h.perCard.GiveBack(all)
+	h.perSite.GiveBack(all)
 	http.SetCookie(w, &http.Cookie{
-		Name: unlockCookie, Value: auth.Sign(card.UnlockKey, "card "+card.ID, time.Now().Add(unlockLife)),
-		Path: "/s/" + card.Token + "/", MaxAge: int(unlockLife.Seconds()),
+		Name: unlockCookie, Value: auth.Sign(site.UnlockKey, "site "+site.ID, time.Now().Add(unlockLife)),
+		Path: "/s/" + site.Token + "/", MaxAge: int(unlockLife.Seconds()),
 		HttpOnly: true, Secure: h.cfg.ShareURL.Scheme == "https", SameSite: http.SameSiteLaxMode,
 	})
-	h.toCard(w, card)
+	h.toSite(w, site)
 }
 
-func (h *Handler) toCard(w http.ResponseWriter, card *store.Card) {
+func (h *Handler) toSite(w http.ResponseWriter, site *store.Site) {
 	web.PrivateHeaders(w.Header())
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Location", "/s/"+card.Token+"/")
+	w.Header().Set("Location", "/s/"+site.Token+"/")
 	w.WriteHeader(http.StatusSeeOther)
 }

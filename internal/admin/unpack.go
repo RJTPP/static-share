@@ -91,7 +91,7 @@ func unzip(archive *zip.Reader, into *os.Root, maxBytes int64, maxCount int) err
 			continue
 		}
 		if f.Flags&1 != 0 {
-			return userError("This ZIP file has a password. Make one without a password; you can ask visitors for one in the card's settings instead.")
+			return userError("This ZIP file has a password. Make one without a password; you can ask visitors for one in the site's settings instead.")
 		}
 		if entries = append(entries, entry{name, f}); len(entries) > maxCount {
 			return userError(fmt.Sprintf("The ZIP has more than %d files.", maxCount))
@@ -136,7 +136,7 @@ func unzip(archive *zip.Reader, into *os.Root, maxBytes int64, maxCount int) err
 	return nil
 }
 
-// entryName returns the file's path in the card, or an error for one that is not safe.
+// entryName returns the file's path in the site, or an error for one that is not safe.
 func entryName(f *zip.File) (string, error) {
 	name := f.Name
 	if !utf8.ValidString(name) { // older tools use the original ZIP character set

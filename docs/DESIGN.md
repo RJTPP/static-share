@@ -4,30 +4,30 @@ The design for the first version.
 
 ## 1. Goal and scope
 
-**Goal:** upload a small web page, get a link, send it to someone.
+**Goal:** upload a small static website, get a link, send it to someone.
 
-The pages are birthday cards, Christmas greetings, anniversaries and the like. Nothing on them is important. A light gate keeps casual visitors out; it is not meant to protect secrets.
+They are small static websites: a greeting for a birthday, an event page, a photo page, a project preview, a set of notes. Nothing on them is important. A light gate keeps casual visitors out; it is not meant to protect secrets.
 
-In this document a shared page or small site is called a **card**.
+In this document a shared upload is called a **site**, whether it has one page or many.
 
 **Principles**
 
-1. **No setup per card.** No new repo, hostname, DNS record or deploy.
+1. **No setup per site.** No new repo, hostname, DNS record or deploy.
 2. **Self-contained.** Everything works on its own behind any reverse proxy.
 3. **Easy for a non-technical owner.** Once it is installed, everything is done in the browser.
-4. **Cards keep working.** Ordinary exported sites should run without being changed.
+4. **Sites keep working.** Ordinary exported sites should run without being changed.
 5. **No quiet changes.** The app changes an uploaded file only when the owner presses a button that says so.
 6. **Small enough to understand in one sitting.** When a feature and simplicity conflict, simplicity wins.
 
 **In the first version**
 
 - Owner login
-- Create a card from a `.zip` or a single `.html` file
-- Replace a card's files and keep its link
+- Create a site from a `.zip` or a single `.html` file
+- Replace a site's files and keep its link
 - Check an upload for likely problems, with a one-click fix for common ones
 - Optional gate: a prompt and an answer
-- Optional alias: a readable link that forwards to the card
-- Copy a link, get a new link, turn a card off or on, delete it
+- Optional alias: a readable link that forwards to the site
+- Copy a link, get a new link, turn a site off or on, delete it
 
 **Left out:** visitor accounts, several owners, a page editor, templates, analytics, version history, object storage, a database server, and any Cloudflare-specific code.
 
@@ -58,9 +58,9 @@ The client has no write access and never sees the owner's login data. The two co
 
 ### 2.1 Addresses
 
-Cards live at `https://share.example.com/s/<token>/`. Every card uses the same hostname.
+Sites live at `https://share.example.com/s/<token>/`. Every site uses the same hostname.
 
-The admin needs a **different hostname** from the client. A card can contain any JavaScript, and a browser lets scripts act freely within their own origin. If both were on one address, opening a bad card while logged in could let it use the admin. Separate containers do not change this; only the address does.
+The admin needs a **different hostname** from the client. A site can contain any JavaScript, and a browser lets scripts act freely within their own origin. If both were on one address, opening a bad site while logged in could let it use the admin. Separate containers do not change this; only the address does.
 
 Either of these works:
 
@@ -69,17 +69,17 @@ Either of these works:
 
 A different port on the same hostname is not enough, because browsers share cookies between ports. The admin refuses to start if `ADMIN_URL` and `SHARE_URL` have the same hostname. For local development, use `localhost` and `admin.localhost`.
 
-## 3. Cards
+## 3. Sites
 
 ### 3.1 Links
 
 A token is 12 random characters from a 57-character alphabet: letters and digits without the look-alikes `0 O 1 l I`, generated with a secure random source. That is about 70 bits: short enough to paste, far too many to guess.
 
-These all show the same "This page isn't available" page with status 404: an unknown token, an old token, a removed alias, and a card that is turned off.
+These all show the same "This page isn't available" page with status 404: an unknown token, an old token, a removed alias, and a site that is turned off.
 
 ### 3.2 Aliases
 
-A card can have one alias, a readable name that forwards to its permanent link:
+A site can have one alias, a readable name that forwards to its permanent link:
 
 ```text
 /s/mum-birthday  ->  /s/k7QmXr4vTn9d/
@@ -89,32 +89,33 @@ A card can have one alias, a readable name that forwards to its permanent link:
 - **Lookup:** tokens are checked first, then aliases.
 - **Only a forward:** it is a `302` with `Cache-Control: no-store`, so a change takes effect at once. The gate, cookie and files use the permanent link only.
 - **Changing it:** adding, renaming or removing an alias never affects the permanent link.
-- **Moving it:** an alias can move to another card, so `/s/christmas` can show a new card each year. The admin names the card that will lose it and asks first.
+- **Moving it:** an alias can move to another site, so `/s/christmas` can show a new site each year. The admin names the site that will lose it and asks first. If the alias has moved again by then, it asks once more.
 - **Guessing:** a readable name is easy to guess, so the admin suggests a gate when an alias is added. It is not required.
 
-The permanent link shows in the address bar after the forward. Removing an alias does not lock out someone who already has that link; a new link or turning the card off does.
+The permanent link shows in the address bar after the forward. Removing an alias does not lock out someone who already has that link; a new link or turning the site off does.
 
-An alias follows its card to a new link. "New link" therefore offers to remove the alias too, ticked by default, because someone who should lose access may know the alias.
+An alias follows its site to a new link. "New link" therefore offers to remove the alias too, ticked by default, because someone who should lose access may know the alias.
 
 ### 3.3 Serving files
 
 - `/s/<token>` redirects to `/s/<token>/`, so relative links resolve correctly.
+- A missing file shows the site's own `404.html`, if it has one.
 - A folder serves its `index.html`. `/about` falls back to `about.html`.
 - Range requests are supported, because Safari needs them to play video.
-- Only `GET` and `HEAD` are allowed on card paths.
-- The file path is decoded once, normalised, and must stay inside the card's current folder.
+- Only `GET` and `HEAD` are allowed on site paths.
+- The file path is decoded once, normalised, and must stay inside the site's current folder.
 
 ### 3.4 Root links
 
-Many exported sites use links such as `/assets/app.js`, which would miss the card's folder. The client handles this without touching any files:
+Many exported sites use links such as `/assets/app.js`, which would miss the site's folder. The client handles this without touching any files:
 
-> When a request falls outside `/s/`, look at its `Referer`. If it came from a card on this same origin, redirect to the same path inside that card.
+> When a request falls outside `/s/`, look at its `Referer`. If it came from a site on this same origin, redirect to the same path inside that site.
 
-So `/assets/app.js`, requested by a page in `/s/k7Qm.../`, redirects to `/s/k7Qm.../assets/app.js`. The card's gate still applies to the redirected request.
+So `/assets/app.js`, requested by a page in `/s/k7Qm.../`, redirects to `/s/k7Qm.../assets/app.js`. The site's gate still applies to the redirected request.
 
-The redirect is a `302` with `Cache-Control: no-store`. If it were cached, one card's `/assets/app.js` could send another card to the wrong file.
+The redirect is a `302` with `Cache-Control: no-store`. If it were cached, one site's `/assets/app.js` could send another site to the wrong file.
 
-**What was tested** (16 December 2026, first with throwaway servers and a gated card, then with the real client):
+**What was tested** (16 December 2026, first with throwaway servers and a gated site, then with the real client):
 
 | Engine | Result |
 |---|---|
@@ -128,15 +129,15 @@ The redirect is a `302` with `Cache-Control: no-store`. If it were cached, one c
 - Apps that choose a page by reading the URL path need to be built for a sub-path, or use hash routing.
 - A page that sets a stricter referrer policy of its own loses this help, and so does a browser that drops the header.
 
-The redirect is therefore the safety net. The upload check in section 6.2 finds root links and offers to fix them, so a fixed card does not depend on it.
+The redirect is therefore the safety net. The upload check in section 6.2 finds root links and offers to fix them, so a fixed site does not depend on it.
 
-### 3.5 Cards share one origin
+### 3.5 Sites share one origin
 
-Because cards share a hostname, they share browser storage such as `localStorage`. A script in one card could also read another card, if it knows that card's link and the visitor has already unlocked it.
+Because sites share a hostname, they share browser storage such as `localStorage`. A script in one site could also read another site, if it knows that site's link and the visitor has already unlocked it.
 
-This is accepted: the owner uploads every card, and nothing on them is important. The owner should still only upload files they trust.
+This is accepted: the owner uploads every site, and nothing on them is important. The owner should still only upload files they trust.
 
-Isolating cards with `Content-Security-Policy: sandbox` was tested and rejected. It blocked `localStorage`, the card's own `fetch` calls and its gate cookie, which breaks ordinary sites.
+Isolating sites with `Content-Security-Policy: sandbox` was tested and rejected. It blocked `localStorage`, the site's own `fetch` calls and its gate cookie, which breaks ordinary sites.
 
 ## 4. The gate
 
@@ -151,17 +152,17 @@ Password and question are the same mechanism. A password is a gate whose prompt 
 ```text
 GET /s/<token>/            no valid cookie -> gate page (403)
 POST /unlock/<token>       wrong -> gate page with "That's not it"
-                           right -> set cookie, redirect to the card
+                           right -> set cookie, redirect to the site
 ```
 
 - **Matching** ignores case, leading and trailing spaces, and repeated spaces. Text is normalised to Unicode NFKC first, so accented and non-Latin answers match however they were typed.
 - **Storage:** the answer is hashed with scrypt. The owner can set a new answer but cannot see the old one.
-- **Coverage:** the gate protects every file in the card, not only its first page.
-- **Privacy:** the gate page shows the prompt only. The card's name is the owner's private label and is never shown to visitors.
+- **Coverage:** the gate protects every file in the site, not only its first page.
+- **Privacy:** the gate page shows the prompt only. The site's name is the owner's private label and is never shown to visitors.
 
 ### 4.1 Remembering a visitor
 
-Each card has its own random `unlockKey`. After a right answer, the client sets a cookie holding an expiry time and its HMAC signature made with that key.
+Each site has its own random `unlockKey`. After a right answer, the client sets a cookie holding an expiry time and its HMAC signature made with that key.
 
 - It lasts 30 days, is limited to `Path=/s/<token>/`, and is `HttpOnly`, `SameSite=Lax` and `Secure`.
 - The client stores no sessions, so it can stay read-only.
@@ -173,11 +174,11 @@ Limits are kept in the client's memory and reset on restart, which is enough her
 
 | Limit | Value |
 |---|---|
-| Wrong answers per visitor address, per card | 10 in 15 minutes |
-| Wrong answers per card, all visitors | 100 in an hour |
+| Wrong answers per visitor address, per site | 10 in 15 minutes |
+| Wrong answers per site, all visitors | 100 in an hour |
 | Answer checks running at once | 4 |
 
-Past a limit, the gate page asks the visitor to try later. Visitors who already unlocked the card are not affected. IPv6 visitors are grouped by `/64`.
+Past a limit, the gate page asks the visitor to try later. Visitors who already unlocked the site are not affected. IPv6 visitors are grouped by `/64`.
 
 The visitor's address comes from `X-Forwarded-For` only when the request arrives from a proxy listed in `TRUST_PROXY`. Without that setting, everyone behind the proxy would look like one visitor, so the app logs a warning when it sees the header from an unlisted address.
 
@@ -189,13 +190,13 @@ There is one owner and one password, with no username.
 
 - **First visit:** the admin shows a "Create your password" page, then logs the owner in. Once a password exists, that page is gone.
 - **Changing it:** on the Settings screen, with the current password.
-- **Forgotten:** delete `data/admin/owner.json` on the server. The next visit shows "Create your password" again, and the cards are untouched. There is no email reset, because that would need a mail service.
+- **Forgotten:** run `forget-password` on the server, which deletes `data/admin/owner.json`. The next visit shows "Create your password" again, and the sites are untouched. There is no email reset, because that would need a mail service.
 - **Password:** at least 12 characters, hashed with scrypt.
-- **Session:** a signed cookie that lasts 30 days. It is `HttpOnly`, `SameSite=Strict` and `Secure`, with the `__Host-` prefix so a card cannot overwrite it.
+- **Session:** a signed cookie that lasts 30 days. It is `HttpOnly`, `SameSite=Strict` and `Secure`, with the `__Host-` prefix so a site cannot overwrite it.
 - **Logging out** replaces the signing key, which logs out every device. Changing the password does the same.
 - **Limits:** 5 wrong passwords per address in 15 minutes.
 
-**Accepted risk:** until the password is created, anyone who finds the admin address could create it first. The owner would notice, because they would see a login page instead, and no cards exist yet to lose. Deleting `owner.json` takes the admin back; any card they did not make should be deleted too. The install guide says to open the admin straight after starting it. If two people submit the page together, only the first is accepted.
+**Accepted risk:** until the password is created, anyone who finds the admin address could create it first. The owner would notice, because they would see a login page instead, and no sites exist yet to lose. `forget-password` takes the admin back; any site they did not make should be deleted too. The install guide says to open the admin straight after starting it. If two people submit the page together, only the first is accepted.
 
 **Protecting requests**
 
@@ -210,13 +211,13 @@ Plain HTTP is allowed only when `ADMIN_URL` starts with `http://`, for use on a 
 |---|---|
 | **Create password** | New password, typed twice; first visit only |
 | **Login** | Password |
-| **Cards** | Name, on or off, gated or open, last changed, copy link; a "New card" button |
-| **New card** | Drop a file, name it, choose who can open it, optionally add an alias, create |
+| **Sites** | Name, on or off, gated or open, last changed, copy link; a "New site" button |
+| **New site** | Drop a file, name it, choose who can open it, optionally add an alias, create |
 | **Check** | Only when an upload has warnings: what was found, "Fix links for me", "Copy details for AI", "Publish as is", "Cancel" |
-| **Card** | Link with open, copy and share; replace files; check files; edit name, gate and alias; turn on or off; new link; delete |
+| **Site** | Link with open, copy and share; replace files; check files; edit name, gate and alias; turn on or off; new link; delete |
 | **Settings** | Change password; log out |
 
-Creating a card takes one form and ends with the link ready. "Open card" is the main button there, so the owner sees the real result before sending it. "Share" opens the phone's own share menu where the browser supports it. "New link" and "Delete" ask for confirmation and say what will stop working.
+Creating a site takes one form and ends with the link ready. "Open site" is the main button there, so the owner sees the real result before sending it. "Share" opens the phone's own share menu where the browser supports it. "New link" and "Delete" ask for confirmation and say what will stop working.
 
 These are contents, not layouts. Layouts get a mockup before they are built.
 
@@ -226,17 +227,17 @@ These are contents, not layouts. Layouts get a mockup before they are built.
 |---|---|
 | `GET /setup`, `POST /setup` | Create the password; only while none exists |
 | `GET /login`, `POST /login`, `POST /logout` | Session |
-| `GET /` | List of cards |
-| `GET /cards/new`, `POST /cards` | Create |
-| `GET /cards/:id` | Card page |
-| `POST /cards/:id/files` | Replace files |
-| `POST /cards/:id/check` | Check the current files again |
+| `GET /` | List of sites |
+| `GET /sites/new`, `POST /sites` | Create |
+| `GET /sites/:id` | Site page |
+| `POST /sites/:id/files` | Replace files |
+| `POST /sites/:id/check` | Check the current files again |
 | `GET /uploads/:id` | Check screen for a waiting upload |
 | `POST /uploads/:id/fix`, `/publish`, `/cancel` | The choices on that screen |
-| `POST /cards/:id/settings` | Name, gate, alias, on or off |
+| `POST /sites/:id/settings` | Name, gate, alias, on or off |
 | `GET /settings`, `POST /settings/password` | Change the password |
-| `POST /cards/:id/new-link` | New token |
-| `POST /cards/:id/delete` | Delete |
+| `POST /sites/:id/new-link` | New token |
+| `POST /sites/:id/delete` | Delete |
 | `GET /healthz` | Health check; the client has one too |
 
 ## 6. Uploads
@@ -248,12 +249,12 @@ An upload is a `.zip`, or one `.html` file that becomes `index.html`.
 3. Make sure there is an `index.html` at the top.
 4. Check the files for likely problems (section 6.2).
 5. No warnings: publish. Otherwise show the Check screen and wait for the owner.
-6. Publish by moving the folder into the card and pointing the card at it.
+6. Publish by moving the folder into the site and pointing the site at it.
 7. Delete the old folder.
 
-Until step 6 finishes, a card being replaced keeps its old files. An upload that fails shows the reason. A visitor loading a card at the moment of a replacement may need to refresh.
+Until step 6 finishes, a site being replaced keeps its old files. An upload that fails shows the reason. A visitor loading a site at the moment of a replacement may need to refresh.
 
-A waiting upload is deleted after 24 hours. Before extracting, the admin checks that the disk has room for the largest allowed card, and refuses the upload if not.
+A waiting upload is deleted after 24 hours. Before extracting, the admin checks that the disk has room for the largest allowed site, and refuses the upload if not.
 
 ### 6.1 Rules and limits
 
@@ -285,11 +286,11 @@ Warnings never block publishing.
 
 | Found | Warning | Can be fixed for the owner |
 |---|---|---|
-| HTML or CSS has a root link to a file in the upload | This card may not look right on every phone | Yes |
+| HTML or CSS has a root link to a file in the upload | This site may not look right on every phone | Yes |
 | JavaScript contains the root path of a file in the upload | Same | No |
 | HTML or CSS points to a file that is not in the upload | A file is missing | No |
 
-**Not detected:** links that JavaScript builds from pieces, and apps that choose a page by reading the URL path. Opening the card is the real test.
+**Not detected:** links that JavaScript builds from pieces, and apps that choose a page by reading the URL path. Opening the site is the real test.
 
 **"Fix links for me"** changes root links in HTML and CSS to relative ones, for example `/photo.jpg` to `photo.jpg`.
 
@@ -297,6 +298,8 @@ Warnings never block publishing.
 - Only the link text is replaced; every other byte stays the same.
 - A stylesheet with an `integrity` value is left alone, because the browser would block it after a change.
 - The screen then says what was changed and lists anything that is left.
+- The fix works on a copy. If it stops halfway, the upload stays as it was.
+- If a page is too large to check (over 16 MB), stylesheets are left alone, because that page could hold an `integrity` value for them.
 
 **"Copy details for AI"** copies plain text that the owner can paste into any AI assistant. It explains the situation, so the owner does not have to:
 
@@ -318,9 +321,9 @@ build tool such as Vite, tell me which setting to change. I need to end
 up with a new ZIP that has index.html at the top.
 ```
 
-It lists at most 20 problems and 100 file names, with long lines shortened. It never includes the card's link, alias, prompt or answer. Nothing is sent anywhere by the app.
+It lists at most 20 problems and 100 file names, with long lines shortened. It never includes the site's link, alias, prompt or answer. Nothing is sent anywhere by the app.
 
-"Check files" on the card page runs the same check on a published card. A fix made there is published as a new version, so the link stays the same.
+"Check files" on the site page runs the same check on a published site. A fix made there is published as a new version, so the link stays the same. It is refused if the site got newer files in the meantime.
 
 ## 7. Data
 
@@ -333,16 +336,16 @@ data/
     staging/<id>/         uploads waiting to be published
   shares/
     links/
-      k7QmXr4vTn9d        holds the card's id
+      k7QmXr4vTn9d        holds the site's id
     aliases/
-      mum-birthday        holds the card's id
-    cards/
+      mum-birthday        holds the site's id
+    sites/
       <id>/
-        card.json
+        site.json
         files/<version>/  the current files
 ```
 
-`card.json`:
+`site.json`:
 
 ```json
 {
@@ -362,45 +365,45 @@ data/
 }
 ```
 
-`gate` is `null` for an open card, and `alias` is left out when there is none.
+`gate` is `null` for an open site, and `alias` is left out when there is none.
 
 ### 7.2 Why not a database
 
-There is one writer, a few dozen cards, and one kind of lookup: token to card. Plain files cover that, and they let the client mount its data read-only. SQLite's usual WAL mode makes that awkward, because readers normally need to write a shared-memory file. A backup is also just a copy of the folder.
+There is one writer, a few dozen sites, and one kind of lookup: token to site. Plain files cover that, and they let the client mount its data read-only. SQLite's usual WAL mode makes that awkward, because readers normally need to write a shared-memory file. A backup is also just a copy of the folder.
 
-Move to SQLite if the app ever needs several owners, search across many cards, or visit history.
+Move to SQLite if the app ever needs several owners, search across many sites, or visit history.
 
 ### 7.3 Keeping files consistent
 
-- `card.json` is the source of truth. A link works only if the token in the URL equals the token in `card.json`; the file in `links/` is just an index. Aliases work the same way, with `aliases/` as the index.
+- `site.json` is the source of truth. A link works only if the token in the URL equals the token in `site.json`; the file in `links/` is just an index. Aliases work the same way, with `aliases/` as the index.
 - Every JSON write goes to a temporary file in the same folder, is flushed to disk, then renamed over the old one. Readers see the old or the new version, never half of one.
-- The admin handles one change at a time, so two cards cannot claim the same alias.
-- **New link:** write the new index file, update `card.json`, delete the old index file. The old link stops working at the second step.
-- **Moving an alias:** clear it on the old card, write the index file, then set it on the new card.
-- **Delete:** remove the index files, then `card.json`, then the files.
+- The admin handles one change at a time, so two sites cannot claim the same alias.
+- **New link:** write the new index file, update `site.json`, delete the old index file. The old link stops working at the second step.
+- **Moving an alias:** clear it on the old site, write the index file, then set it on the new site.
+- **Delete:** remove the index files, then `site.json`, then the files.
 - On startup the admin removes leftovers: unfinished uploads, unused versions and index files that point nowhere. It also restores index files that are missing.
 
-The client reads the index and `card.json` on each request and keeps no cache, so every change takes effect at once.
+The client reads the index and `site.json` on each request and keeps no cache, so every change takes effect at once.
 
 ## 8. Response headers
 
-Every card file is sent with:
+Every site file is sent with:
 
 | Header | Value | Reason |
 |---|---|---|
 | `Cache-Control` | `private, no-cache` | Browsers recheck each time; shared caches do not keep a copy |
 | `ETag` | from the version and file | Makes the recheck cheap |
-| `Referrer-Policy` | `same-origin` | Keeps the link from leaking to other sites, and makes section 3.4 work |
-| `X-Robots-Tag` | `noindex, nofollow` | Keeps cards out of search engines |
+| `Referrer-Policy` | `same-origin` | Keeps the link from leaking to other websites, and makes section 3.4 work |
+| `X-Robots-Tag` | `noindex, nofollow` | Keeps sites out of search engines |
 | `X-Content-Type-Options` | `nosniff` | Files are used only as their declared type |
 
 The gate page and the "isn't available" page use `Cache-Control: no-store` and the last three headers above. They are the app's own pages, so they also get a strict `Content-Security-Policy`.
 
 The gate is always checked before a `304 Not Modified` is sent.
 
-Service worker scripts are refused, by checking for the `Service-Worker: script` request header. Otherwise a card exported as an installable app could keep showing its old version after being replaced or turned off.
+Service worker scripts are refused, by checking for the `Service-Worker: script` request header. Otherwise a site exported as an installable app could keep showing its old version after being replaced or turned off.
 
-Someone who has already opened a card may keep a copy. Turning it off stops new visits; it cannot take back what was seen.
+Someone who has already opened a site may keep a copy. Turning it off stops new visits; it cannot take back what was seen.
 
 ## 9. Optional: Cloudflare Access
 
@@ -409,16 +412,16 @@ The app has no Cloudflare code and behaves the same without it. An owner who use
 | Put Access on | Effect |
 |---|---|
 | The admin hostname | Strangers never reach the login page |
-| The whole client hostname | Only people on the owner's list can open any card |
-| One card's path | Only that card needs a sign-in |
+| The whole client hostname | Only people on the owner's list can open any site |
+| One site's path | Only that site needs a sign-in |
 
-It adds to the built-in login and gate; it does not replace them. A card can use either, both or neither.
+It adds to the built-in login and gate; it does not replace them. A site can use either, both or neither.
 
-- **New links need a new rule.** A rule for one card's path does not follow the card when it gets a new link. A rule on the whole hostname avoids this.
+- **New links need a new rule.** A rule for one site's path does not follow the site when it gets a new link. A rule on the whole hostname avoids this.
 - **Cover the permanent link, not the alias.** A rule on the alias alone can be passed by opening the permanent link.
 - **The server must not be reachable around Cloudflare**, or Access can be bypassed. A Cloudflare Tunnel takes care of this.
 - **Do not force caching on the client hostname.** A "Cache Everything" rule that overrides the app's headers could serve gated files to anyone.
-- **Link previews** in chat apps will not work for cards behind Access.
+- **Link previews** in chat apps will not work for sites behind Access.
 
 ## 10. Technology
 
@@ -426,7 +429,7 @@ It adds to the built-in login and gate; it does not replace them. A card can use
 |---|---|---|
 | Language | Go, current stable release | Builds one small program with few outside packages to keep updated |
 | Server | Standard library `net/http` | Routing, range requests and `ETag` checks are built in |
-| File access | Standard library `os.Root` | Keeps every file access inside the card's folder, including through symlinks |
+| File access | Standard library `os.Root` | Keeps every file access inside the site's folder, including through symlinks |
 | Pages | Standard library `html/template` | Escapes output by itself; a few forms do not need a front-end framework |
 | Browser code | A little plain JavaScript, embedded in the program | Drag and drop, upload progress, copy and share |
 | ZIP reading | Standard library `archive/zip` | Reads entry by entry, so limits apply during extraction |
@@ -437,12 +440,12 @@ It adds to the built-in login and gate; it does not replace them. A card can use
 TypeScript was the other candidate. It would need packages for serving files, uploads and ZIPs, and a larger image. Next.js, the original choice, is more than a few forms and file serving need.
 
 ```text
-main.go            picks the command: client, admin or healthcheck
+main.go            picks the command: client, admin, healthcheck or forget-password
 internal/
   admin/           routes, pages, uploads, login
   client/          routes, gate, file serving
   check/           finding and fixing links
-  store/           cards, links, aliases
+  store/           sites, links, aliases
   auth/            hashing, signed cookies, guess limits
   config/          settings
   web/             page layout, shared headers, starting and stopping
@@ -455,45 +458,23 @@ Both apps ship as **one program in one image, with two start commands**, so they
 
 ## 11. Deployment
 
-```yaml
-services:
-  client:
-    image: static-share
-    command: ["client"]
-    environment:
-      SHARE_URL: https://share.example.com
-      TRUST_PROXY: 172.16.0.0/12
-    volumes:
-      - ./data/shares:/data/shares:ro
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    restart: unless-stopped
+The setup is in [compose.yaml](../compose.yaml), and [INSTALL.md](./INSTALL.md) explains it.
 
-  admin:
-    image: static-share
-    command: ["admin"]
-    environment:
-      SHARE_URL: https://share.example.com
-      ADMIN_URL: https://share-admin.example.com
-      TRUST_PROXY: 172.16.0.0/12
-    volumes:
-      - ./data:/data
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    restart: unless-stopped
-```
+- One Docker volume holds `data/`. The admin mounts all of it. The client mounts only its `shares` folder, read-only. This needs Docker Engine 26 or newer.
+- A volume is used instead of a folder on the server, because Docker gives it the right owner by itself.
+- The client starts after the admin, which makes the `shares` folder.
+- Both containers have a read-only file system, no extra privileges and no shell.
+- The ports are open only on the server itself, for the proxy to reach.
 
-The proxy network is left out because it depends on the host. `TRUST_PROXY` should be narrowed to the proxy's real address where possible.
+`TRUST_PROXY` should be narrowed to the proxy's real address where possible.
 
-- Both containers run as the same non-root user, which must own `data/`.
+- Both containers run as the same non-root user.
 - Uploads are written under `data/admin/staging/`, not `/tmp`, so publishing is a rename on one disk. `data/` must be a single mount in the admin container.
 - The proxy handles HTTPS and must allow request bodies as large as `MAX_UPLOAD_MB`.
 - Health checks run `healthcheck` from the same program, because the image has no shell or `curl`.
-- Images are published for both AMD64 and ARM64, so a small home server works.
-- **Backup:** copy `data/`. **Restore:** put it back and start the containers. Cards deleted and links replaced since that backup will work again, so check the list of cards afterwards.
-- **Logs** never contain links, aliases, prompts, answers or passwords; cards appear by their internal id. The proxy keeps its own logs, which may contain links.
+- The image builds for both AMD64 and ARM64, so a small home server works.
+- **Backup:** copy `data/` out of the volume. **Restore:** put it back, give the files to the app's user and start the containers. Sites deleted and links replaced since that backup will work again, so check the list of sites afterwards.
+- **Logs** never contain links, aliases, prompts, answers or passwords; sites appear by their internal id. The proxy keeps its own logs, which may contain links.
 
 | Setting | Used by | Meaning |
 |---|---|---|
@@ -509,33 +490,33 @@ The proxy network is left out because it depends on the host. `TRUST_PROXY` shou
 | Situation | Outcome |
 |---|---|
 | Someone guesses links | Not practical |
-| A search engine finds a card | Asked not to index it |
+| A search engine finds a site | Asked not to index it |
 | A link reaches the wrong person | The gate stops them, or the owner makes a new link |
 | Someone guesses answers | Slowed down; an easy answer can still be guessed |
-| A bad script in a card | Cannot reach the admin; could affect other cards |
+| A bad script in a site | Cannot reach the admin; could affect other sites |
 | A harmful ZIP | Rejected during extraction |
-| Someone breaks into the client | Can read cards and answer hashes; cannot change them or reach the owner's login |
-| Someone who can open a card shares its contents | Not prevented |
+| Someone breaks into the client | Can read sites and answer hashes; cannot change them or reach the owner's login |
+| Someone who can open a site shares its contents | Not prevented |
 
 ## 13. Tests that matter
 
-- **Uploads:** one test file per rule in section 6, and a failed replacement leaves the card working.
+- **Uploads:** one test file per rule in section 6, and a failed replacement leaves the site working.
 - **Checks:** each warning appears when it should; a fix changes only root links whose file exists; the copied text contains no link or answer.
 - **Paths:** encoded and double-encoded `..`, and names with accents, non-Latin letters and spaces.
-- **Gate:** every file is covered; a changed gate or new link ends old unlocks; one card's cookie fails on another.
+- **Gate:** every file is covered; a changed gate or new link ends old unlocks; one site's cookie fails on another.
 - **Links:** turned-off, replaced and unknown tokens give identical responses.
-- **Aliases:** forward correctly, move between cards, and stop working when removed or when the card is off.
+- **Aliases:** forward correctly, move between sites, and stop working when removed or when the site is off.
 - **Setup:** the page disappears once a password exists, and two submissions at once create only one.
 - **Admin:** a request from the client's origin is refused, and the app will not start when both hostnames match.
-- **Real sites in Chromium, Safari and Firefox:** a single HTML file, a multi-page site, a default Vite build and a page with video, each open and gated. Run the root-link sites both as uploaded and after the fix. Include an iPhone and the built-in browsers of chat apps, since most cards are opened from a chat.
+- **Real sites in Chromium, Safari and Firefox:** a single HTML file, a multi-page site, a default Vite build and a page with video, each open and gated. Run the root-link sites both as uploaded and after the fix. Include an iPhone and the built-in browsers of chat apps, since most sites are opened from a chat.
 
 ## 14. Build order
 
-1. **Cards can be opened.** Card store, client, file serving and root links, using a card placed by hand. Includes the remaining browser tests from section 3.4.
-2. **Cards can be managed.** First password, login, upload, checks and the fix, list, replace, alias, turn off, new link, delete.
+1. **Sites can be opened.** Site store, client, file serving and root links, using a site placed by hand. Includes the remaining browser tests from section 3.4.
+2. **Sites can be managed.** First password, login, upload, checks and the fix, list, replace, alias, turn off, new link, delete.
 3. **Gate.** Prompt and answer, cookie and limits.
 4. **Release.** Image, compose file, setup and backup guide, and a check with Cloudflare Access on both sides.
 
 If an iPhone or a chat app fails the root-link test, the design still holds: the fix covers HTML and CSS. The warning for links in JavaScript would then need stronger wording, because nothing else would catch them.
 
-**Possible later:** expiry dates, QR codes, several accepted answers, several aliases per card, a download of a card's files, and a check that loads the card in the owner's browser to find files that fail at run time.
+**Possible later:** expiry dates, QR codes, several accepted answers, several aliases per site, a download of a site's files, and a check that loads the site in the owner's browser to find files that fail at run time.

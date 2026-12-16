@@ -1,4 +1,4 @@
-// Package admin is the owner's side of the app: login, uploads and card settings.
+// Package admin is the owner's side of the app: login, uploads and site settings.
 package admin
 
 import (
@@ -23,7 +23,7 @@ const (
 // Handler answers requests from the owner.
 type Handler struct {
 	cfg     *config.Config
-	cards   *store.Store
+	sites   *store.Store
 	uploads *uploads
 	owner   *ownerStore
 	logins  *auth.Limiter
@@ -31,13 +31,13 @@ type Handler struct {
 }
 
 // New makes the owner's side of the app.
-func New(cfg *config.Config, cards *store.Store) (*Handler, error) {
-	up, err := openUploads(cards.Root())
+func New(cfg *config.Config, sites *store.Store) (*Handler, error) {
+	up, err := openUploads(sites.Root())
 	if err != nil {
 		return nil, err
 	}
 	h := &Handler{
-		cfg: cfg, cards: cards, uploads: up, owner: &ownerStore{root: cards.Root()},
+		cfg: cfg, sites: sites, uploads: up, owner: &ownerStore{root: sites.Root()},
 		logins: auth.NewLimiter(5, 15*time.Minute), mux: http.NewServeMux(),
 	}
 	if cfg.AdminURL.Scheme == "http" {
@@ -53,14 +53,14 @@ func New(cfg *config.Config, cards *store.Store) (*Handler, error) {
 	h.mux.HandleFunc("POST /settings/password", h.changePassword)
 
 	h.mux.HandleFunc("GET /{$}", h.listPage)
-	h.mux.HandleFunc("GET /cards/new", h.newPage)
-	h.mux.HandleFunc("POST /cards", h.create)
-	h.mux.HandleFunc("GET /cards/{id}", h.cardPage)
-	h.mux.HandleFunc("POST /cards/{id}/files", h.replace)
-	h.mux.HandleFunc("POST /cards/{id}/check", h.recheck)
-	h.mux.HandleFunc("POST /cards/{id}/settings", h.changeCard)
-	h.mux.HandleFunc("POST /cards/{id}/new-link", h.newLink)
-	h.mux.HandleFunc("POST /cards/{id}/delete", h.deleteCard)
+	h.mux.HandleFunc("GET /sites/new", h.newPage)
+	h.mux.HandleFunc("POST /sites", h.create)
+	h.mux.HandleFunc("GET /sites/{id}", h.sitePage)
+	h.mux.HandleFunc("POST /sites/{id}/files", h.replace)
+	h.mux.HandleFunc("POST /sites/{id}/check", h.recheck)
+	h.mux.HandleFunc("POST /sites/{id}/settings", h.changeSite)
+	h.mux.HandleFunc("POST /sites/{id}/new-link", h.newLink)
+	h.mux.HandleFunc("POST /sites/{id}/delete", h.deleteSite)
 
 	h.mux.HandleFunc("GET /uploads/{id}", h.uploadPage)
 	h.mux.HandleFunc("POST /uploads/{id}/fix", h.fixUpload)
@@ -92,7 +92,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// The cards' hostname belongs to the same site, so the login cookie alone does not prove that
+	// The sites' hostname belongs to the same site, so the login cookie alone does not prove that
 	// a change came from the admin's own pages.
 	if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Header.Get("Origin") != h.cfg.AdminURL.String() {
 		h.problem(w, r, http.StatusForbidden, "This request did not come from the admin page. If it did, check that ADMIN_URL matches the address you use.")
@@ -286,7 +286,7 @@ func (h *Handler) failed(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 func (h *Handler) notFound(w http.ResponseWriter) {
-	h.render(w, http.StatusNotFound, "problem", view{"Error": "This page does not exist. The card may have been deleted."})
+	h.render(w, http.StatusNotFound, "problem", view{"Error": "This page does not exist. The site may have been deleted."})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

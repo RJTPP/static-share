@@ -57,7 +57,7 @@ func load(env func(string) string, admin bool) (*Config, error) {
 	}
 	// Ports do not count: browsers share cookies between ports of one hostname.
 	if strings.EqualFold(c.AdminURL.Hostname(), c.ShareURL.Hostname()) {
-		return nil, errors.New("ADMIN_URL and SHARE_URL must use different hostnames, so that a card cannot reach the admin")
+		return nil, errors.New("ADMIN_URL and SHARE_URL must use different hostnames, so that a site cannot reach the admin")
 	}
 	mb, err := strconv.ParseInt(or("MAX_UPLOAD_MB", "95"), 10, 32)
 	if err != nil || mb < 1 {

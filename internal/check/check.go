@@ -1,5 +1,5 @@
-// Package check looks for links in a card that may not work once it is shared, and fixes the
-// common ones. A card is served from a folder, so a link that starts with / misses it.
+// Package check looks for links in a site that may not work once it is shared, and fixes the
+// common ones. A site is served from a folder, so a link that starts with / misses it.
 package check
 
 import (
@@ -19,11 +19,11 @@ import (
 type Kind string
 
 const (
-	// Root is a link in HTML or CSS that starts with / and names a file in the card.
+	// Root is a link in HTML or CSS that starts with / and names a file in the site.
 	Root Kind = "root"
 	// Script is the same in JavaScript, where it cannot be fixed safely.
 	Script Kind = "script"
-	// Missing is a link to a file that is not in the card.
+	// Missing is a link to a file that is not in the site.
 	Missing Kind = "missing"
 )
 
@@ -37,7 +37,7 @@ type Problem struct {
 	Fixable bool   `json:"fixable"`
 }
 
-// Report is the result of checking a card.
+// Report is the result of checking a site.
 type Report struct {
 	Problems []Problem `json:"problems"`
 	Files    []string  `json:"files"`
@@ -65,7 +65,7 @@ type Change struct {
 // maxFile is the largest file that is read. Real pages and scripts are far smaller.
 var maxFile int64 = 16 << 20
 
-// Run checks all files in the card.
+// Run checks all files in the site.
 func Run(root *os.Root) (*Report, error) {
 	s, err := newScan(root)
 	if err != nil {
@@ -78,7 +78,7 @@ func Run(root *os.Root) (*Report, error) {
 	return s.report(), nil
 }
 
-// Fix changes links that start with / into relative ones, where their file is in the card.
+// Fix changes links that start with / into relative ones, where their file is in the site.
 // Nothing else in the files changes. It can stop halfway, so give it a copy of the files.
 func Fix(root *os.Root, write func(name string, data []byte) error) ([]Change, error) {
 	s, err := newScan(root)
@@ -212,7 +212,7 @@ func (s *scan) add(file string, l link) {
 
 func (s *scan) report() *Report { return &Report{Problems: s.problems, Files: s.names} }
 
-// exists reports whether the client would find a file for this path inside the card.
+// exists reports whether the client would find a file for this path inside the site.
 func (s *scan) exists(name string) bool {
 	if name == "" || strings.HasSuffix(name, "/") || s.folders[name] {
 		return s.files[path.Join(name, "index.html")]
@@ -226,7 +226,7 @@ type file struct {
 	name  string
 	text  []byte
 	base  string // the folder that relative links start from
-	away  bool   // relative and root links lead to another site
+	away  bool   // relative and root links lead to another website
 	links []link
 }
 
@@ -251,7 +251,7 @@ func (f *file) link(address string, at int, snippet string, canFix bool) {
 	f.links = append(f.links, l)
 }
 
-// target returns the path inside the card that an address means. ok is false for an address that
+// target returns the path inside the site that an address means. ok is false for an address that
 // leads elsewhere.
 func (f *file) target(address string) (name string, ok bool) {
 	if address == "" || strings.HasPrefix(address, "//") || strings.ContainsAny(address[:1], "#?{") ||

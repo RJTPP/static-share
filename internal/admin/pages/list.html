@@ -1,11 +1,11 @@
-{{define "title"}}Your cards{{end}}
-{{define "body"}}<h1>Your cards</h1>
-<p><a class="button" href="/cards/new">New card</a></p>
+{{define "title"}}Your sites{{end}}
+{{define "body"}}<h1>Your sites</h1>
+<p><a class="button" href="/sites/new">New site</a></p>
 {{range .Waiting}}<p class="notice">“{{.Name}}” is waiting for your decision. <a href="/uploads/{{.ID}}">See what was found</a></p>{{end}}
-{{if .Cards}}<ul class="cards">
-{{range .Cards}}<li>
-<h2><a href="/cards/{{.ID}}">{{.Name}}</a></h2>
+{{if .Sites}}<ul class="sites">
+{{range .Sites}}<li>
+<h2><a href="/sites/{{.ID}}">{{.Name}}</a></h2>
 <p class="hint">{{if .Enabled}}On{{else}}Off{{end}} · changed {{date .UpdatedAt}}</p>
 {{if .Enabled}}<p class="buttons"><button type="button" data-copy="{{.Link}}" hidden>Copy link</button></p>{{end}}
 </li>{{end}}
-</ul>{{else}}<p>You have no cards yet. Make one from a ZIP file or an HTML file.</p>{{end}}{{end}}
+</ul>{{else}}<p>You have no sites yet. Make one from a ZIP file or an HTML file.</p>{{end}}{{end}}

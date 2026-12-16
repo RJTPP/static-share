@@ -1,12 +1,12 @@
-{{define "title"}}New card{{end}}
-{{define "body"}}<h1>New card</h1>
+{{define "title"}}New site{{end}}
+{{define "body"}}<h1>New site</h1>
 {{template "error" .}}
-<form method="post" action="/cards" enctype="multipart/form-data" data-upload>
+<form method="post" action="/sites" enctype="multipart/form-data" data-upload>
 {{template "file" .}}
-<label>Name <input name="name" maxlength="100" value="{{with .Form}}{{.Get "name"}}{{end}}" placeholder="Birthday card">
+<label>Name <input name="name" maxlength="100" value="{{with .Form}}{{.Get "name"}}{{end}}" placeholder="Project preview">
 <span class="hint">Only you see this.</span></label>
-<label>Readable link (optional) <input name="alias" maxlength="60" value="{{with .Form}}{{.Get "alias"}}{{end}}" placeholder="happy-birthday" autocapitalize="none" spellcheck="false">
-<span class="hint">Makes a link such as {{.Base}}happy-birthday. Without one, the link is random and hard to guess. If you use one, a password or question is a good idea.</span></label>
+<label>Readable link (optional) <input name="alias" maxlength="60" value="{{with .Form}}{{.Get "alias"}}{{end}}" placeholder="my-project" autocapitalize="none" spellcheck="false">
+<span class="hint">Makes a link such as {{.Base}}my-project. Without one, the link is random and hard to guess. If you use one, a password or question is a good idea.</span></label>
 {{template "who" .}}
-<button>Create card</button>
+<button>Create site</button>
 </form>{{end}}

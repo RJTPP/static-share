@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"sync"
 	"unicode/utf8"
 
@@ -105,6 +106,15 @@ func (o *ownerStore) write(hash string) (*owner, error) {
 		return nil, err
 	}
 	return w, store.WriteFile(o.root, ownerFile, b)
+}
+
+// ForgetPassword removes the password. The next visit creates a new one. The sites stay.
+func ForgetPassword(dataDir string) error {
+	err := os.Remove(filepath.Join(dataDir, ownerFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return errors.New("there is no password yet")
+	}
+	return err
 }
 
 func checkNewPassword(password, again string) error {

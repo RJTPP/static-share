@@ -8,7 +8,7 @@
 <script src="{{asset "app.js"}}" defer></script>
 </head>
 <body>
-{{block "nav" .}}<nav><a href="/">Your cards</a> <a href="/settings">Settings</a></nav>{{end}}
+{{block "nav" .}}<nav><a href="/">Your sites</a> <a href="/settings">Settings</a></nav>{{end}}
 <main>
 {{with .Notice}}<p class="notice" role="status">{{.}}</p>{{end}}
 {{template "body" .}}
@@ -22,14 +22,14 @@
 <p class="hint">At least 12 characters. A few random words work well.</p>
 {{end}}
 {{define "file"}}
-<label class="drop" data-drop>Card file
+<label class="drop" data-drop>Site file
 <input type="file" name="file" accept=".zip,.html,.htm,application/zip,text/html" data-max-mb="{{.MaxMB}}" required>
 <span class="hint">A ZIP file with index.html inside, or a single HTML file. Up to {{.MaxMB}} MB.</span></label>
 <progress max="100" value="0" hidden></progress>
 <p class="error" role="alert" data-error hidden></p>
 {{end}}
 {{define "who"}}
-<fieldset class="who"><legend>Who can open this card?</legend>
+<fieldset class="who"><legend>Who can open this site?</legend>
 <label class="check"><input type="radio" name="who" value="anyone"{{if eq .Who "anyone"}} checked{{end}}> Anyone with the link</label>
 <label class="check"><input type="radio" name="who" value="password"{{if eq .Who "password"}} checked{{end}}> Anyone with a password</label>
 <div class="for-password"><label>Password <input name="password" maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false"></label></div>
@@ -41,7 +41,7 @@
 {{end}}
 {{define "link-buttons"}}
 <p class="buttons">
-<a class="button" href="{{.Link}}" target="_blank" rel="noopener noreferrer">Open card</a>
+<a class="button" href="{{.Link}}" target="_blank" rel="noopener noreferrer">Open site</a>
 <button type="button" data-copy="{{.Link}}" hidden>Copy link</button>
 <button type="button" data-share="{{.Link}}" hidden>Share</button>
 </p>

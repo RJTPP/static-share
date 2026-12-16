@@ -79,7 +79,7 @@ func TestUnpackAccepts(t *testing.T) {
 		data     []byte
 		want     map[string]string
 	}{
-		{"HTML file", "My Card.HTML", []byte("<p>hi"), map[string]string{"index.html": "<p>hi"}},
+		{"HTML file", "My Site.HTML", []byte("<p>hi"), map[string]string{"index.html": "<p>hi"}},
 		{"ZIP", "x.zip", zipOf(t, index, file{name: "a/b.css", text: "css"}), map[string]string{"index.html": "home", "a/b.css": "css"}},
 		{"one folder around it all", "x.zip", zipOf(t, file{name: "site/"}, file{name: "site/index.html", text: "home"}, file{name: "site/a.css"}, file{name: "__MACOSX/site/._a.css"}),
 			map[string]string{"index.html": "home", "a.css": ""}},
@@ -118,14 +118,14 @@ func TestUnpackRefuses(t *testing.T) {
 		name, fileName string
 		data           []byte
 	}{
-		{"other file type", "card.pdf", []byte("%PDF")},
+		{"other file type", "site.pdf", []byte("%PDF")},
 		{"empty HTML file", "a.html", nil},
 		{"not really a ZIP", "a.zip", []byte("hello")},
 		{"cut short", "a.zip", good[:len(good)-30]},
 		{"damaged content", "a.zip", broken},
 		{"no files", "a.zip", zipOf(t)},
 		{"only clutter", "a.zip", zipOf(t, file{name: ".DS_Store"})},
-		{"no index.html", "a.zip", zipOf(t, file{name: "card.html"})},
+		{"no index.html", "a.zip", zipOf(t, file{name: "site.html"})},
 		{"index.html too deep", "a.zip", zipOf(t, file{name: "a/index.html"}, file{name: "b/x.css"})},
 		{"parent folder", "a.zip", zipOf(t, index, file{name: "../x.txt"})},
 		{"parent folder inside", "a.zip", zipOf(t, index, file{name: "a/../../x.txt"})},

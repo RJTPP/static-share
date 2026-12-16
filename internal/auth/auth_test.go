@@ -35,7 +35,7 @@ func TestSign(t *testing.T) {
 	}
 	for name, ok := range map[string]bool{
 		"other key":     Signed(other, "owner", v, now),
-		"other purpose": Signed(key, "card", v, now),
+		"other purpose": Signed(key, "site", v, now),
 		"expired":       Signed(key, "owner", v, now.Add(time.Minute)),
 		"longer expiry": Signed(key, "owner", "9"+v, now),
 		"empty":         Signed(key, "owner", "", now),

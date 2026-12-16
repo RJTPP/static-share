@@ -20,15 +20,15 @@ import (
 // ErrBadAlias means the alias has the wrong form.
 var ErrBadAlias = errors.New("store: an alias is 3 to 40 lowercase letters, digits and hyphens")
 
-// ErrChanged means the card's files are not the expected ones any more.
-var ErrChanged = errors.New("store: the card has newer files")
+// ErrChanged means the site's files are not the expected ones any more.
+var ErrChanged = errors.New("store: the site has newer files")
 
-// AliasTakenError means another card has the alias.
-type AliasTakenError struct{ Card *Card }
+// AliasTakenError means another site has the alias.
+type AliasTakenError struct{ Site *Site }
 
-func (e *AliasTakenError) Error() string { return "store: the alias belongs to another card" }
+func (e *AliasTakenError) Error() string { return "store: the alias belongs to another site" }
 
-// Store reads and changes cards. Only one process may use it at a time.
+// Store reads and changes sites. Only one process may use it at a time.
 type Store struct {
 	Reader
 	mu sync.Mutex
@@ -44,7 +44,7 @@ func Open(dataDir string) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{Reader: Reader{root: root, base: "shares"}}
-	for _, dir := range []string{"links", "aliases", "cards"} {
+	for _, dir := range []string{"links", "aliases", "sites"} {
 		if err := root.MkdirAll(s.path(dir), 0o755); err != nil {
 			return nil, err
 		}
@@ -55,31 +55,31 @@ func Open(dataDir string) (*Store, error) {
 // Root is the whole data folder.
 func (s *Store) Root() *os.Root { return s.root }
 
-// List returns all cards, the last changed first.
-func (s *Store) List() ([]*Card, error) {
-	ids, err := s.names("cards")
+// List returns all sites, the last changed first.
+func (s *Store) List() ([]*Site, error) {
+	ids, err := s.names("sites")
 	if err != nil {
 		return nil, err
 	}
-	var cards []*Card
+	var sites []*Site
 	for _, id := range ids {
 		c, err := s.Get(id)
 		if errors.Is(err, ErrNotFound) {
 			continue
 		}
 		if err != nil {
-			return nil, fmt.Errorf("card %s: %w", id, err)
+			return nil, fmt.Errorf("site %s: %w", id, err)
 		}
-		cards = append(cards, c)
+		sites = append(sites, c)
 	}
-	slices.SortFunc(cards, func(a, b *Card) int {
+	slices.SortFunc(sites, func(a, b *Site) int {
 		return cmp.Or(b.UpdatedAt.Compare(a.UpdatedAt), cmp.Compare(a.ID, b.ID))
 	})
-	return cards, nil
+	return sites, nil
 }
 
-// Create adds a card and moves the files in from dir, a path inside Root.
-func (s *Store) Create(name string, gate *Gate, dir string) (*Card, error) {
+// Create adds a site and moves the files in from dir, a path inside Root.
+func (s *Store) Create(name string, gate *Gate, dir string) (*Site, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -88,7 +88,7 @@ func (s *Store) Create(name string, gate *Gate, dir string) (*Card, error) {
 		return nil, err
 	}
 	now := time.Now().UTC().Truncate(time.Second)
-	c := &Card{
+	c := &Site{
 		ID: randomHex(8), Name: name, Token: token, Enabled: true, Version: newVersion(now),
 		Gate: gate, UnlockKey: randomBytes(32), CreatedAt: now, UpdatedAt: now,
 	}
@@ -97,20 +97,20 @@ func (s *Store) Create(name string, gate *Gate, dir string) (*Card, error) {
 	}
 	err = s.writeFile(s.path("links", token), []byte(c.ID))
 	if err == nil {
-		err = s.write(c) // the card exists from here on
+		err = s.write(c) // the site exists from here on
 	}
 	if err != nil {
 		s.giveBack(c, dir)
 		s.remove("links", token)
-		s.remove("cards", c.ID)
+		s.remove("sites", c.ID)
 		return nil, err
 	}
 	return c, nil
 }
 
-// Replace swaps the card's files for those in dir, a path inside Root. The link stays. With a
-// version, it returns ErrChanged when the card's files are not that version any more.
-func (s *Store) Replace(id, dir, version string) (*Card, error) {
+// Replace swaps the site's files for those in dir, a path inside Root. The link stays. With a
+// version, it returns ErrChanged when the site's files are not that version any more.
+func (s *Store) Replace(id, dir, version string) (*Site, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -131,27 +131,27 @@ func (s *Store) Replace(id, dir, version string) (*Card, error) {
 		s.giveBack(c, dir)
 		return nil, err
 	}
-	s.remove("cards", id, "files", old)
+	s.remove("sites", id, "files", old)
 	return c, nil
 }
 
 // SetName changes the owner's label.
 func (s *Store) SetName(id, name string) error {
-	return s.change(id, func(c *Card) { c.Name = name })
+	return s.change(id, func(c *Site) { c.Name = name })
 }
 
-// SetEnabled turns the card on or off.
+// SetEnabled turns the site on or off.
 func (s *Store) SetEnabled(id string, on bool) error {
-	return s.change(id, func(c *Card) { c.Enabled = on })
+	return s.change(id, func(c *Site) { c.Enabled = on })
 }
 
-// SetGate changes or removes the gate. Everyone has to unlock the card again.
+// SetGate changes or removes the gate. Everyone has to unlock the site again.
 func (s *Store) SetGate(id string, gate *Gate) error {
-	return s.change(id, func(c *Card) { c.Gate, c.UnlockKey = gate, randomBytes(32) })
+	return s.change(id, func(c *Site) { c.Gate, c.UnlockKey = gate, randomBytes(32) })
 }
 
-// SetAlias gives the card an alias, or removes it when alias is empty. If another card has the
-// alias it returns an AliasTakenError, unless moveFrom is that card's id.
+// SetAlias gives the site an alias, or removes it when alias is empty. If another site has the
+// alias it returns an AliasTakenError, unless moveFrom is that site's id.
 func (s *Store) SetAlias(id, alias, moveFrom string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -197,8 +197,8 @@ func (s *Store) SetAlias(id, alias, moveFrom string) error {
 	return nil
 }
 
-// NewLink gives the card a new token. The old link and all unlocks stop working.
-func (s *Store) NewLink(id string, dropAlias bool) (*Card, error) {
+// NewLink gives the site a new token. The old link and all unlocks stop working.
+func (s *Store) NewLink(id string, dropAlias bool) (*Site, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -228,7 +228,7 @@ func (s *Store) NewLink(id string, dropAlias bool) (*Card, error) {
 	return c, nil
 }
 
-// Delete removes the card and its files.
+// Delete removes the site and its files.
 func (s *Store) Delete(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -237,18 +237,18 @@ func (s *Store) Delete(id string) error {
 	if err != nil {
 		return err
 	}
-	if err := s.root.Remove(s.path("cards", id, "card.json")); err != nil {
+	if err := s.root.Remove(s.path("sites", id, "site.json")); err != nil {
 		return err
 	}
 	s.remove("links", c.Token)
 	if c.Alias != "" {
 		s.remove("aliases", c.Alias)
 	}
-	s.remove("cards", id)
+	s.remove("sites", id)
 	return nil
 }
 
-func (s *Store) change(id string, edit func(*Card)) error {
+func (s *Store) change(id string, edit func(*Site)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c, err := s.Get(id)
@@ -259,18 +259,18 @@ func (s *Store) change(id string, edit func(*Card)) error {
 	return s.write(c)
 }
 
-func (s *Store) write(c *Card) error {
+func (s *Store) write(c *Site) error {
 	b, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {
 		return err
 	}
-	return s.writeFile(s.path("cards", c.ID, "card.json"), append(b, '\n'))
+	return s.writeFile(s.path("sites", c.ID, "site.json"), append(b, '\n'))
 }
 
 func (s *Store) writeFile(name string, data []byte) error { return WriteFile(s.root, name, data) }
 
-func (s *Store) moveFiles(c *Card, dir string) error {
-	files := s.path("cards", c.ID, "files")
+func (s *Store) moveFiles(c *Site, dir string) error {
+	files := s.path("sites", c.ID, "files")
 	if err := s.root.MkdirAll(files, 0o755); err != nil {
 		return err
 	}
@@ -278,19 +278,19 @@ func (s *Store) moveFiles(c *Card, dir string) error {
 }
 
 // giveBack returns the files after a change that did not finish, so it can be tried again.
-func (s *Store) giveBack(c *Card, dir string) {
-	if err := s.root.Rename(s.path("cards", c.ID, "files", c.Version), dir); err != nil {
-		slog.Error("could not return files to the upload", "card", c.ID, "error", err)
+func (s *Store) giveBack(c *Site, dir string) {
+	if err := s.root.Rename(s.path("sites", c.ID, "files", c.Version), dir); err != nil {
+		slog.Error("could not return files to the upload", "site", c.ID, "error", err)
 	}
 }
 
-// remove deletes something that no card uses any more. A failure is harmless: the next sweep
+// remove deletes something that no site uses any more. A failure is harmless: the next sweep
 // tries again.
 func (s *Store) remove(parts ...string) { _ = s.root.RemoveAll(s.path(parts...)) }
 
 // sweep removes what an interrupted change left behind and completes the index.
 func (s *Store) sweep() error {
-	ids, err := s.names("cards")
+	ids, err := s.names("sites")
 	if err != nil {
 		return err
 	}
@@ -298,32 +298,32 @@ func (s *Store) sweep() error {
 	for _, id := range ids {
 		c, err := s.Get(id)
 		if errors.Is(err, ErrNotFound) {
-			s.remove("cards", id)
+			s.remove("sites", id)
 			continue
 		}
 		if err != nil {
-			return fmt.Errorf("card %s: %w", id, err)
+			return fmt.Errorf("site %s: %w", id, err)
 		}
 		links[c.Token] = id
 		if c.Alias != "" {
 			aliases[c.Alias] = id
 		}
-		versions, err := s.names("cards", id, "files")
+		versions, err := s.names("sites", id, "files")
 		if err != nil {
 			return err
 		}
 		for _, v := range versions {
 			if v != c.Version {
-				s.remove("cards", id, "files", v)
+				s.remove("sites", id, "files", v)
 			}
 		}
-		names, err := s.names("cards", id)
+		names, err := s.names("sites", id)
 		if err != nil {
 			return err
 		}
 		for _, name := range names {
 			if strings.HasPrefix(name, tempPrefix) {
-				s.remove("cards", id, name)
+				s.remove("sites", id, name)
 			}
 		}
 	}
@@ -362,7 +362,7 @@ func (s *Store) names(parts ...string) ([]string, error) {
 	return names, err
 }
 
-// tempPrefix starts the name of a half-written file. A card never holds a file with such a name,
+// tempPrefix starts the name of a half-written file. A site never holds a file with such a name,
 // because hidden files are left out of uploads.
 const tempPrefix = ".tmp-"
 

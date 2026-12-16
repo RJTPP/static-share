@@ -123,18 +123,18 @@ func (b *browser) shows(w *httptest.ResponseRecorder, status int, texts ...strin
 	}
 }
 
-func (b *browser) cards() []*store.Card {
+func (b *browser) sites() []*store.Site {
 	b.t.Helper()
-	cards, err := b.h.cards.List()
+	sites, err := b.h.sites.List()
 	if err != nil {
 		b.t.Fatal(err)
 	}
-	return cards
+	return sites
 }
 
-func (b *browser) file(c *store.Card, name string) string {
+func (b *browser) file(c *store.Site, name string) string {
 	b.t.Helper()
-	files, err := b.h.cards.Files(c)
+	files, err := b.h.sites.Files(c)
 	if err != nil {
 		b.t.Fatal(err)
 	}
@@ -160,14 +160,14 @@ func loggedIn(t *testing.T) *browser {
 
 func TestSetup(t *testing.T) {
 	b := newBrowser(t)
-	for _, path := range []string{"/", "/login", "/settings", "/cards/new"} {
+	for _, path := range []string{"/", "/login", "/settings", "/sites/new"} {
 		b.goesTo(b.get(path), "/setup")
 	}
 	b.shows(b.get("/setup"), 200, "Create your password")
 	b.shows(b.post("/setup", "password", "short", "again", "short"), 422, "at least 12")
 	b.shows(b.post("/setup", "password", password, "again", password+"x"), 422, "not the same")
 	b.goesTo(b.post("/setup", "password", password, "again", password), "/")
-	b.shows(b.get("/"), 200, "no cards yet")
+	b.shows(b.get("/"), 200, "no sites yet")
 
 	c := b.cookie
 	if c.Name != "__Host-owner" || !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteStrictMode || c.Path != "/" || c.Domain != "" {
@@ -202,37 +202,40 @@ func TestSetupOnlyOnce(t *testing.T) {
 
 func TestForgottenPassword(t *testing.T) {
 	b := loggedIn(t)
-	b.goesTo(b.upload("/cards", "a.html", []byte("hi")), "/cards/.+")
-	if err := os.Remove(filepath.Join(b.dir, "admin", "owner.json")); err != nil {
+	b.goesTo(b.upload("/sites", "a.html", []byte("hi")), "/sites/.+")
+	if err := ForgetPassword(b.dir); err != nil {
 		t.Fatal(err)
+	}
+	if ForgetPassword(b.dir) == nil {
+		t.Error("want an error when there is no password")
 	}
 	b.goesTo(b.get("/"), "/setup")
 	b.goesTo(b.post("/setup", "password", "a brand new password", "again", "a brand new password"), "/")
-	if len(b.cards()) != 1 {
-		t.Error("the card is gone")
+	if len(b.sites()) != 1 {
+		t.Error("the site is gone")
 	}
 }
 
 func TestLoginIsNeeded(t *testing.T) {
 	b := loggedIn(t)
-	b.goesTo(b.upload("/cards", "a.html", []byte("hi")), "/cards/.+")
-	id := b.cards()[0].ID
+	b.goesTo(b.upload("/sites", "a.html", []byte("hi")), "/sites/.+")
+	id := b.sites()[0].ID
 	good := b.cookie
 	forged := *good
 	forged.Value = "9" + good.Value
 	for name, cookie := range map[string]*http.Cookie{"none": nil, "forged": &forged} {
-		for _, path := range []string{"/", "/settings", "/cards/new", "/cards/" + id, "/uploads/x", "/nothing"} {
+		for _, path := range []string{"/", "/settings", "/sites/new", "/sites/" + id, "/uploads/x", "/nothing"} {
 			b.cookie = cookie
 			b.goesTo(b.get(path), "/login")
 		}
-		for _, path := range []string{"/cards", "/logout", "/settings/password", "/cards/" + id + "/delete", "/cards/" + id + "/new-link", "/uploads/x/publish"} {
+		for _, path := range []string{"/sites", "/logout", "/settings/password", "/sites/" + id + "/delete", "/sites/" + id + "/new-link", "/uploads/x/publish"} {
 			b.cookie = cookie
 			b.goesTo(b.post(path), "/login")
 		}
 		_ = name
 	}
-	if len(b.cards()) != 1 {
-		t.Error("a request without a login deleted the card")
+	if len(b.sites()) != 1 {
+		t.Error("a request without a login deleted the site")
 	}
 }
 
@@ -281,23 +284,23 @@ func TestPasswordChangeAndLogout(t *testing.T) {
 	b.goesTo(b.post("/login", "password", "a brand new password"), "/")
 }
 
-func TestCreateCard(t *testing.T) {
+func TestCreateSite(t *testing.T) {
 	b := loggedIn(t)
-	b.shows(b.get("/cards/new"), 200, "Up to 1 MB")
-	page := b.goesTo(b.upload("/cards", "Birthday.html", []byte("<p>hi"), "name", " My\ncard ", "alias", "Happy Birthday"), `/cards/[0-9a-f]{16}\?done=created`)
-	b.shows(b.get(page), 200, "Your card is ready", "My card", "https://share.example.com/s/happy-birthday")
-	b.goesTo(b.upload("/cards", "Second card.zip", zipOf(t, file{name: "index.html", text: "x"})), `/cards/.+\?done=created`)
-	b.shows(b.get("/"), 200, "My card", "Second card")
+	b.shows(b.get("/sites/new"), 200, "Up to 1 MB")
+	page := b.goesTo(b.upload("/sites", "Birthday.html", []byte("<p>hi"), "name", " My\nsite ", "alias", "My Project"), `/sites/[0-9a-f]{16}\?done=created`)
+	b.shows(b.get(page), 200, "Your site is ready", "My site", "https://share.example.com/s/my-project")
+	b.goesTo(b.upload("/sites", "Second site.zip", zipOf(t, file{name: "index.html", text: "x"})), `/sites/.+\?done=created`)
+	b.shows(b.get("/"), 200, "My site", "Second site")
 	if b.staged() != 0 {
 		t.Error("the staging folder is not empty")
 	}
 
-	b.shows(b.upload("/cards", "", nil), 422, "Choose a file first")
-	b.shows(b.upload("/cards", "a.pdf", []byte("x"), "name", "Kept name"), 422, "Choose a ZIP file", "Kept name")
-	b.shows(b.upload("/cards", "a.html", []byte("x"), "alias", "no/slash"), 422, "3 to 40 letters")
-	b.shows(b.upload("/cards", "a.html", []byte("x"), "alias", "happy-birthday"), 422, "“My card”")
-	b.shows(b.upload("/cards", "a.html", bytes.Repeat([]byte("x"), 3<<20)), 422, "too large. The limit is 1 MB")
-	if b.staged() != 0 || len(b.cards()) != 2 {
+	b.shows(b.upload("/sites", "", nil), 422, "Choose a file first")
+	b.shows(b.upload("/sites", "a.pdf", []byte("x"), "name", "Kept name"), 422, "Choose a ZIP file", "Kept name")
+	b.shows(b.upload("/sites", "a.html", []byte("x"), "alias", "no/slash"), 422, "3 to 40 letters")
+	b.shows(b.upload("/sites", "a.html", []byte("x"), "alias", "my-project"), 422, "“My site”")
+	b.shows(b.upload("/sites", "a.html", bytes.Repeat([]byte("x"), 3<<20)), 422, "too large. The limit is 1 MB")
+	if b.staged() != 0 || len(b.sites()) != 2 {
 		t.Error("a refused upload left something behind")
 	}
 }
@@ -310,7 +313,7 @@ func TestUploadWithoutLength(t *testing.T) {
 	w, _ := m.CreateFormFile("file", "a.html")
 	w.Write(bytes.Repeat([]byte("x"), 3<<20))
 	m.Close()
-	r := httptest.NewRequest("POST", "https://share-admin.example.com/cards", io.MultiReader(&body))
+	r := httptest.NewRequest("POST", "https://share-admin.example.com/sites", io.MultiReader(&body))
 	r.ContentLength = -1
 	r.Header.Set("Content-Type", m.FormDataContentType())
 	r.Header.Set("Origin", "https://share-admin.example.com")
@@ -331,10 +334,10 @@ func problemZip(t *testing.T) []byte {
 
 func TestFixAndPublish(t *testing.T) {
 	b := loggedIn(t)
-	check := b.goesTo(b.upload("/cards", "a.zip", problemZip(t), "name", "Card", "alias", "my-card"), "/uploads/[0-9a-f]{16}")
+	check := b.goesTo(b.upload("/sites", "a.zip", problemZip(t), "name", "Site", "alias", "my-site"), "/uploads/[0-9a-f]{16}")
 	b.shows(b.get(check), 200, "not live yet", "Fix links for me", "Publish as is", "/gone.png", "Files in the ZIP: a.png, index.html")
-	if len(b.cards()) != 0 {
-		t.Fatal("the card is already live")
+	if len(b.sites()) != 0 {
+		t.Fatal("the site is already live")
 	}
 	b.shows(b.get("/"), 200, "waiting for your decision")
 	b.goesTo(b.post(check+"/fix"), check)
@@ -343,29 +346,29 @@ func TestFixAndPublish(t *testing.T) {
 	if strings.Contains(w.Body.String(), "Fix links for me") {
 		t.Error("the fix is still offered")
 	}
-	b.goesTo(b.post(check+"/publish"), `/cards/.+\?done=created`)
+	b.goesTo(b.post(check+"/publish"), `/sites/.+\?done=created`)
 	b.goesTo(b.post(check+"/publish"), "/") // a double click
-	cards := b.cards()
-	if len(cards) != 1 || cards[0].Alias != "my-card" {
-		t.Fatalf("cards = %+v", cards)
+	sites := b.sites()
+	if len(sites) != 1 || sites[0].Alias != "my-site" {
+		t.Fatalf("sites = %+v", sites)
 	}
-	if got := b.file(cards[0], "index.html"); got != `<img src="a.png"><img src="/gone.png">` {
+	if got := b.file(sites[0], "index.html"); got != `<img src="a.png"><img src="/gone.png">` {
 		t.Errorf("index.html = %s", got)
 	}
 }
 
 func TestPublishAsIs(t *testing.T) {
 	b := loggedIn(t)
-	check := b.goesTo(b.upload("/cards", "a.zip", problemZip(t)), "/uploads/.+")
-	b.goesTo(b.post(check+"/publish"), `/cards/.+\?done=created`)
-	if got := b.file(b.cards()[0], "index.html"); !strings.Contains(got, `"/a.png"`) {
+	check := b.goesTo(b.upload("/sites", "a.zip", problemZip(t)), "/uploads/.+")
+	b.goesTo(b.post(check+"/publish"), `/sites/.+\?done=created`)
+	if got := b.file(b.sites()[0], "index.html"); !strings.Contains(got, `"/a.png"`) {
 		t.Errorf("the file was changed: %s", got)
 	}
 }
 
 func TestAIDetailsHoldNoLink(t *testing.T) {
 	b := loggedIn(t)
-	b.goesTo(b.upload("/cards", "a.zip", problemZip(t), "name", "Secret name", "alias", "secret-alias"), "/uploads/.+")
+	b.goesTo(b.upload("/sites", "a.zip", problemZip(t), "name", "Secret name", "alias", "secret-alias"), "/uploads/.+")
 	text := b.h.uploads.waiting()[0].Report.ForAI()
 	for _, secret := range []string{"Secret name", "secret-alias", "share.example.com"} {
 		if strings.Contains(text, secret) {
@@ -376,35 +379,35 @@ func TestAIDetailsHoldNoLink(t *testing.T) {
 
 func TestReplace(t *testing.T) {
 	b := loggedIn(t)
-	b.goesTo(b.upload("/cards", "a.html", []byte("first")), "/cards/.+")
-	card := b.cards()[0]
-	base := "/cards/" + card.ID
+	b.goesTo(b.upload("/sites", "a.html", []byte("first")), "/sites/.+")
+	site := b.sites()[0]
+	base := "/sites/" + site.ID
 
 	b.shows(b.upload(base+"/files", "a.zip", []byte("broken")), 422, "damaged")
 	check := b.goesTo(b.upload(base+"/files", "a.zip", problemZip(t)), "/uploads/.+")
-	if got := b.file(b.cards()[0], "index.html"); got != "first" {
+	if got := b.file(b.sites()[0], "index.html"); got != "first" {
 		t.Errorf("the old files are not live any more: %s", got)
 	}
 	b.goesTo(b.post(check+"/cancel"), base+`\?done=canceled`)
 	b.goesTo(b.upload(base+"/files", "a.html", []byte("second")), base+`\?done=replaced`)
-	after := b.cards()[0]
-	if b.file(after, "index.html") != "second" || after.Token != card.Token {
-		t.Errorf("card = %+v", after)
+	after := b.sites()[0]
+	if b.file(after, "index.html") != "second" || after.Token != site.Token {
+		t.Errorf("site = %+v", after)
 	}
 }
 
 func TestRecheck(t *testing.T) {
 	b := loggedIn(t)
-	b.goesTo(b.upload("/cards", "a.html", []byte("fine")), "/cards/.+")
-	base := "/cards/" + b.cards()[0].ID
+	b.goesTo(b.upload("/sites", "a.html", []byte("fine")), "/sites/.+")
+	base := "/sites/" + b.sites()[0].ID
 	b.goesTo(b.post(base+"/check"), base+`\?done=checked`)
 
 	b.goesTo(b.post(b.goesTo(b.upload(base+"/files", "a.zip", problemZip(t)), "/uploads/.+")+"/publish"), base+".*")
 	check := b.goesTo(b.post(base+"/check"), "/uploads/.+")
-	b.shows(b.get(check), 200, "This card is live", "Back")
+	b.shows(b.get(check), 200, "This site is live", "Back")
 	b.goesTo(b.post(check+"/fix"), check)
 	b.goesTo(b.post(check+"/publish"), base+`\?done=replaced`)
-	if got := b.file(b.cards()[0], "index.html"); !strings.Contains(got, `"a.png"`) {
+	if got := b.file(b.sites()[0], "index.html"); !strings.Contains(got, `"a.png"`) {
 		t.Errorf("index.html = %s", got)
 	}
 
@@ -413,25 +416,25 @@ func TestRecheck(t *testing.T) {
 	check = b.goesTo(b.post(base+"/check"), "/uploads/.+")
 	b.goesTo(b.post(check+"/fix"), check)
 	b.goesTo(b.upload(base+"/files", "a.html", []byte("newer")), base+".*")
-	b.shows(b.post(check+"/publish"), 422, "Check the card again")
-	if got := b.file(b.cards()[0], "index.html"); got != "newer" {
+	b.shows(b.post(check+"/publish"), 422, "Check the site again")
+	if got := b.file(b.sites()[0], "index.html"); got != "newer" {
 		t.Errorf("index.html = %s", got)
 	}
 }
 
-func TestCardSettings(t *testing.T) {
+func TestSiteSettings(t *testing.T) {
 	b := loggedIn(t)
-	b.goesTo(b.upload("/cards", "a.html", []byte("x"), "name", "One"), "/cards/.+")
-	one := b.cards()[0]
-	b.goesTo(b.upload("/cards", "a.html", []byte("x"), "name", "Two", "alias", "christmas"), "/cards/.+")
-	two, err := b.h.cards.ByAlias("christmas")
+	b.goesTo(b.upload("/sites", "a.html", []byte("x"), "name", "One"), "/sites/.+")
+	one := b.sites()[0]
+	b.goesTo(b.upload("/sites", "a.html", []byte("x"), "name", "Two", "alias", "christmas"), "/sites/.+")
+	two, err := b.h.sites.ByAlias("christmas")
 	if err != nil {
 		t.Fatal(err)
 	}
-	base := "/cards/" + one.ID
+	base := "/sites/" + one.ID
 	saved := base + `\?done=saved`
-	now := func() *store.Card {
-		c, err := b.h.cards.Get(one.ID)
+	now := func() *store.Site {
+		c, err := b.h.sites.Get(one.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -442,7 +445,7 @@ func TestCardSettings(t *testing.T) {
 	if w := b.get(base); strings.Contains(w.Body.String(), "<b>New") {
 		t.Error("the name is not escaped")
 	}
-	b.shows(b.post(base+"/settings", "change", "name", "name", " "), 422, "Give the card a name")
+	b.shows(b.post(base+"/settings", "change", "name", "name", " "), 422, "Give the site a name")
 	b.shows(b.post(base+"/settings", "change", "nothing"), 422)
 
 	b.shows(b.post(base+"/settings", "change", "alias", "alias", "christmas"), 422, "“Two”", "Move it here")
@@ -455,12 +458,12 @@ func TestCardSettings(t *testing.T) {
 	}
 
 	b.goesTo(b.post(base+"/settings", "change", "off"), base+`\?done=off`)
-	b.shows(b.get(base), 200, "This card is off")
+	b.shows(b.get(base), 200, "This site is off")
 	b.goesTo(b.post(base+"/settings", "change", "on"), base+`\?done=on`)
 
 	b.goesTo(b.post(base+"/new-link"), base+`\?done=new-link`)
 	if c := now(); c.Token == one.Token || c.Alias != "christmas" {
-		t.Errorf("card = %+v", c)
+		t.Errorf("site = %+v", c)
 	}
 	b.goesTo(b.post(base+"/new-link", "drop-alias", "yes"), base+`\?done=new-link`)
 	if now().Alias != "" {
@@ -470,15 +473,15 @@ func TestCardSettings(t *testing.T) {
 	b.goesTo(b.post(base+"/delete"), `/\?done=deleted`)
 	b.shows(b.get(base), 404)
 	b.shows(b.post(base+"/delete"), 404)
-	if len(b.cards()) != 1 {
-		t.Error("want one card left")
+	if len(b.sites()) != 1 {
+		t.Error("want one site left")
 	}
 }
 
 func TestUploadsAreCleared(t *testing.T) {
 	b := loggedIn(t)
-	old := strings.TrimPrefix(b.goesTo(b.upload("/cards", "a.zip", problemZip(t)), "/uploads/.+"), "/uploads/")
-	fresh := b.goesTo(b.upload("/cards", "a.zip", problemZip(t)), "/uploads/.+")
+	old := strings.TrimPrefix(b.goesTo(b.upload("/sites", "a.zip", problemZip(t)), "/uploads/.+"), "/uploads/")
+	fresh := b.goesTo(b.upload("/sites", "a.zip", problemZip(t)), "/uploads/.+")
 	if err := os.MkdirAll(filepath.Join(b.dir, "admin", "staging", "00000000000000aa", "files"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -526,7 +529,7 @@ func TestHeadersAndStatic(t *testing.T) {
 // TestFailedFix checks that a fix which stops halfway changes nothing.
 func TestFailedFix(t *testing.T) {
 	b := loggedIn(t)
-	check := b.goesTo(b.upload("/cards", "a.zip", zipOf(t, file{name: "index.html", text: `<img src="/a.png">`},
+	check := b.goesTo(b.upload("/sites", "a.zip", zipOf(t, file{name: "index.html", text: `<img src="/a.png">`},
 		file{name: "index.html.tmp", text: "mine"}, file{name: "sub/b.html", text: `<img src="/a.png">`}, file{name: "a.png"})), "/uploads/.+")
 	staged := filepath.Join(b.dir, "admin", "staging", strings.TrimPrefix(check, "/uploads/"))
 	// The result cannot be recorded, so the fix does not count.
@@ -534,6 +537,10 @@ func TestFailedFix(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.shows(b.post(check+"/fix"), 500, "Nothing was changed")
+	b.restart()
+	if _, err := os.Stat(filepath.Join(staged, "fixed")); !os.IsNotExist(err) {
+		t.Error("the stopped fix left files behind")
+	}
 	if err := os.Chmod(filepath.Join(staged, "files", "a.png"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -542,9 +549,9 @@ func TestFailedFix(t *testing.T) {
 		t.Errorf("index.html = %s", text)
 	}
 	b.goesTo(b.post(check+"/fix"), check)
-	b.goesTo(b.post(check+"/publish"), "/cards/.+")
-	card := b.cards()[0]
-	if b.file(card, "index.html") != `<img src="a.png">` || b.file(card, "sub/b.html") != `<img src="../a.png">` || b.file(card, "index.html.tmp") != "mine" {
+	b.goesTo(b.post(check+"/publish"), "/sites/.+")
+	site := b.sites()[0]
+	if b.file(site, "index.html") != `<img src="a.png">` || b.file(site, "sub/b.html") != `<img src="../a.png">` || b.file(site, "index.html.tmp") != "mine" {
 		t.Error("the files are not what the fix should leave")
 	}
 }
@@ -552,7 +559,7 @@ func TestFailedFix(t *testing.T) {
 // TestUploadWithoutFiles is what a crash during publishing can leave.
 func TestUploadWithoutFiles(t *testing.T) {
 	b := loggedIn(t)
-	check := b.goesTo(b.upload("/cards", "a.zip", problemZip(t)), "/uploads/.+")
+	check := b.goesTo(b.upload("/sites", "a.zip", problemZip(t)), "/uploads/.+")
 	if err := os.RemoveAll(filepath.Join(b.dir, "admin", "staging", strings.TrimPrefix(check, "/uploads/"), "files")); err != nil {
 		t.Fatal(err)
 	}
@@ -567,7 +574,7 @@ func TestUploadWithoutFiles(t *testing.T) {
 
 func TestUnreadableUploadIsKept(t *testing.T) {
 	b := loggedIn(t)
-	check := b.goesTo(b.upload("/cards", "a.zip", problemZip(t)), "/uploads/.+")
+	check := b.goesTo(b.upload("/sites", "a.zip", problemZip(t)), "/uploads/.+")
 	name := filepath.Join(b.dir, "admin", "staging", strings.TrimPrefix(check, "/uploads/"), "upload.json")
 	if err := os.Chmod(name, 0); err != nil {
 		t.Fatal(err)
@@ -595,19 +602,19 @@ func TestPasswordChangedMeanwhile(t *testing.T) {
 
 func TestGateSettings(t *testing.T) {
 	b := loggedIn(t)
-	b.shows(b.get("/cards/new"), 200, "Who can open this card?")
-	b.shows(b.upload("/cards", "a.html", []byte("x"), "who", "password"), 422, "Type the password")
-	b.shows(b.upload("/cards", "a.html", []byte("x"), "who", "question", "question", "Where?"), 422, "both the question and its answer", "Where?")
-	b.shows(b.upload("/cards", "a.html", []byte("x"), "who", "somebody"), 422, "Choose who")
-	b.goesTo(b.upload("/cards", "a.html", []byte("x"), "who", "question", "question", "Where did\nwe meet?", "answer", " The PARK "), "/cards/.+")
-	card := b.cards()[0]
-	if card.Gate == nil || card.Gate.Prompt != "Where did we meet?" {
-		t.Fatalf("gate = %+v", card.Gate)
+	b.shows(b.get("/sites/new"), 200, "Who can open this site?")
+	b.shows(b.upload("/sites", "a.html", []byte("x"), "who", "password"), 422, "Type the password")
+	b.shows(b.upload("/sites", "a.html", []byte("x"), "who", "question", "question", "Where?"), 422, "both the question and its answer", "Where?")
+	b.shows(b.upload("/sites", "a.html", []byte("x"), "who", "somebody"), 422, "Choose who")
+	b.goesTo(b.upload("/sites", "a.html", []byte("x"), "who", "question", "question", "Where did\nwe meet?", "answer", " The PARK "), "/sites/.+")
+	site := b.sites()[0]
+	if site.Gate == nil || site.Gate.Prompt != "Where did we meet?" {
+		t.Fatalf("gate = %+v", site.Gate)
 	}
-	if ok, err := auth.Verify("the park", card.Gate.AnswerHash); !ok || err != nil {
+	if ok, err := auth.Verify("the park", site.Gate.AnswerHash); !ok || err != nil {
 		t.Errorf("the answer does not match: %v", err)
 	}
-	base := "/cards/" + card.ID
+	base := "/sites/" + site.ID
 	b.shows(b.get(base), 200, "anyone who can answer “Where did we meet?”")
 	b.goesTo(b.post(base+"/settings", "change", "gate", "who", "password", "password", "Rosebud"), base+`\?done=gate`)
 	b.shows(b.get(base), 200, "anyone with the password.")
@@ -615,16 +622,16 @@ func TestGateSettings(t *testing.T) {
 		t.Error("the page shows the password")
 	}
 	b.goesTo(b.post(base+"/settings", "change", "gate", "who", "anyone"), base+`\?done=gate`)
-	if b.cards()[0].Gate != nil {
+	if b.sites()[0].Gate != nil {
 		t.Error("the gate was not removed")
 	}
 
 	// The gate chosen with an upload must survive the Check page.
-	check := b.goesTo(b.upload("/cards", "a.zip", problemZip(t), "name", "Second", "who", "password", "password", "x"), "/uploads/.+")
-	b.goesTo(b.post(check+"/publish"), "/cards/.+")
-	for _, c := range b.cards() {
+	check := b.goesTo(b.upload("/sites", "a.zip", problemZip(t), "name", "Second", "who", "password", "password", "x"), "/uploads/.+")
+	b.goesTo(b.post(check+"/publish"), "/sites/.+")
+	for _, c := range b.sites() {
 		if c.Name == "Second" && c.Gate == nil {
-			t.Error("the card went live without its gate")
+			t.Error("the site went live without its gate")
 		}
 	}
 }

@@ -14,13 +14,13 @@ import (
 	"static-share/internal/store"
 )
 
-type site struct {
+type fixture struct {
 	t     *testing.T
 	store *store.Store
 	h     *Handler
 }
 
-func newSite(t *testing.T) *site {
+func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	dir := t.TempDir()
 	s, err := store.Open(dir)
@@ -33,10 +33,10 @@ func newSite(t *testing.T) *site {
 	}
 	t.Cleanup(func() { s.Close(); r.Close() })
 	share, _ := url.Parse("https://share.example.com")
-	return &site{t, s, New(&config.Config{ShareURL: share}, r)}
+	return &fixture{t, s, New(&config.Config{ShareURL: share}, r)}
 }
 
-func (s *site) stage(files map[string]string) string {
+func (s *fixture) stage(files map[string]string) string {
 	s.t.Helper()
 	for name, text := range files {
 		full := filepath.Join(s.store.Root().Name(), "staged", name)
@@ -50,7 +50,7 @@ func (s *site) stage(files map[string]string) string {
 	return "staged"
 }
 
-func (s *site) card(files map[string]string) *store.Card {
+func (s *fixture) site(files map[string]string) *store.Site {
 	s.t.Helper()
 	c, err := s.store.Create("Private name", nil, s.stage(files))
 	if err != nil {
@@ -59,7 +59,7 @@ func (s *site) card(files map[string]string) *store.Card {
 	return c
 }
 
-func (s *site) do(method, target string, header ...string) *httptest.ResponseRecorder {
+func (s *fixture) do(method, target string, header ...string) *httptest.ResponseRecorder {
 	s.t.Helper()
 	r := httptest.NewRequest(method, "https://share.example.com"+target, nil)
 	for i := 0; i < len(header); i += 2 {
@@ -84,8 +84,8 @@ var example = map[string]string{
 }
 
 func TestServeFiles(t *testing.T) {
-	s := newSite(t)
-	base := "/s/" + s.card(example).Token
+	s := newFixture(t)
+	base := "/s/" + s.site(example).Token
 	tests := []struct {
 		path   string
 		status int
@@ -108,10 +108,10 @@ func TestServeFiles(t *testing.T) {
 		{"/style.css/", 404, ""},
 		{"/style.css/x", 404, ""},
 		{"/missing.png", 404, ""},
-		{"/../card.json", 404, ""},
-		{"/%2e%2e/%2e%2e/card.json", 404, ""},
-		{"/..%2f..%2fcard.json", 404, ""},
-		{"/%252e%252e/card.json", 404, ""},
+		{"/../site.json", 404, ""},
+		{"/%2e%2e/%2e%2e/site.json", 404, ""},
+		{"/..%2f..%2fsite.json", 404, ""},
+		{"/%252e%252e/site.json", 404, ""},
 		{"/pics/../style.css", 404, ""},
 		{"/pics//index.html", 404, ""},
 		{"//style.css", 404, ""},
@@ -134,10 +134,25 @@ func TestServeFiles(t *testing.T) {
 	}
 }
 
+func TestOwn404Page(t *testing.T) {
+	s := newFixture(t)
+	site := s.site(map[string]string{"index.html": "home", "404.html": "lost?"})
+	w := s.do("GET", "/s/"+site.Token+"/nothing")
+	if w.Code != 404 || w.Body.String() != "lost?" || w.Header().Get("Content-Type") != "text/html; charset=utf-8" {
+		t.Errorf("got %d %q %q", w.Code, w.Body, w.Header().Get("Content-Type"))
+	}
+	if err := s.store.SetEnabled(site.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if w := s.do("GET", "/s/"+site.Token+"/nothing"); strings.Contains(w.Body.String(), "lost?") {
+		t.Error("a site that is off still shows its own page")
+	}
+}
+
 func TestHeaders(t *testing.T) {
-	s := newSite(t)
-	card := s.card(example)
-	base := "/s/" + card.Token
+	s := newFixture(t)
+	site := s.site(example)
+	base := "/s/" + site.Token
 	want := func(w *httptest.ResponseRecorder, name, value string) {
 		t.Helper()
 		if got := w.Header().Get(name); got != value {
@@ -157,7 +172,7 @@ func TestHeaders(t *testing.T) {
 	if w := s.do("GET", base+"/style.css", "If-None-Match", tag); w.Code != 304 {
 		t.Errorf("unchanged file: status = %d", w.Code)
 	}
-	if _, err := s.store.Replace(card.ID, s.stage(example), ""); err != nil {
+	if _, err := s.store.Replace(site.ID, s.stage(example), ""); err != nil {
 		t.Fatal(err)
 	}
 	if w := s.do("GET", base+"/style.css", "If-None-Match", tag); w.Code != 200 {
@@ -170,25 +185,25 @@ func TestHeaders(t *testing.T) {
 }
 
 func TestRange(t *testing.T) {
-	s := newSite(t)
-	w := s.do("GET", "/s/"+s.card(example).Token+"/media/song.mp3", "Range", "bytes=2-5")
+	s := newFixture(t)
+	w := s.do("GET", "/s/"+s.site(example).Token+"/media/song.mp3", "Range", "bytes=2-5")
 	if w.Code != 206 || w.Body.String() != "2345" || w.Header().Get("Content-Type") != "audio/mpeg" {
 		t.Errorf("got %d %q %q", w.Code, w.Body, w.Header().Get("Content-Type"))
 	}
 }
 
 func TestRootLinks(t *testing.T) {
-	s := newSite(t)
-	base := "/s/" + s.card(example).Token
+	s := newFixture(t)
+	base := "/s/" + s.site(example).Token
 	tests := []struct{ name, path, referer, want string }{
 		{"page", "/style.css", "https://share.example.com" + base + "/", base + "/style.css"},
 		{"nested page", "/a%20b.js?v=2", "https://share.example.com" + base + "/pics/", base + "/a%20b.js?v=2"},
 		{"home", "/", "https://share.example.com" + base + "/about.html", base + "/"},
-		{"looks like another site", "//evil.example/x", "https://share.example.com" + base + "/", base + "//evil.example/x"},
+		{"looks like another website", "//evil.example/x", "https://share.example.com" + base + "/", base + "//evil.example/x"},
 		{"no referer", "/style.css", "", ""},
-		{"another site", "/style.css", "https://evil.example" + base + "/", ""},
+		{"another website", "/style.css", "https://evil.example" + base + "/", ""},
 		{"another scheme", "/style.css", "http://share.example.com" + base + "/", ""},
-		{"not a card", "/style.css", "https://share.example.com/other/", ""},
+		{"not a site", "/style.css", "https://share.example.com/other/", ""},
 		{"bad token", "/style.css", "https://share.example.com/s/../x/", ""},
 	}
 	for _, tt := range tests {
@@ -212,16 +227,16 @@ func TestRootLinks(t *testing.T) {
 }
 
 func TestAliasForwards(t *testing.T) {
-	s := newSite(t)
-	card := s.card(example)
-	if err := s.store.SetAlias(card.ID, "my-card", ""); err != nil {
+	s := newFixture(t)
+	site := s.site(example)
+	if err := s.store.SetAlias(site.ID, "my-site", ""); err != nil {
 		t.Fatal(err)
 	}
 	for path, want := range map[string]string{
-		"/s/my-card": "/", "/s/my-card/": "/", "/s/My-Card": "/", "/s/my-card/about.html?x=1": "/about.html?x=1",
+		"/s/my-site": "/", "/s/my-site/": "/", "/s/My-Site": "/", "/s/my-site/about.html?x=1": "/about.html?x=1",
 	} {
 		w := s.do("GET", path)
-		if got := w.Header().Get("Location"); w.Code != 302 || got != "/s/"+card.Token+want {
+		if got := w.Header().Get("Location"); w.Code != 302 || got != "/s/"+site.Token+want {
 			t.Errorf("%s: %d to %q", path, w.Code, got)
 		}
 	}
@@ -229,17 +244,17 @@ func TestAliasForwards(t *testing.T) {
 
 // TestUnavailable checks that a visitor cannot tell why a link does not work.
 func TestUnavailable(t *testing.T) {
-	s := newSite(t)
-	card := s.card(example)
-	if err := s.store.SetAlias(card.ID, "my-card", ""); err != nil {
+	s := newFixture(t)
+	site := s.site(example)
+	if err := s.store.SetAlias(site.ID, "my-site", ""); err != nil {
 		t.Fatal(err)
 	}
-	old := card.Token
-	card, err := s.store.NewLink(card.ID, false)
+	old := site.Token
+	site, err := s.store.NewLink(site.ID, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.store.SetEnabled(card.ID, false); err != nil {
+	if err := s.store.SetEnabled(site.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	want := s.do("GET", "/s/abcdefghijkm/")
@@ -247,9 +262,9 @@ func TestUnavailable(t *testing.T) {
 		t.Fatalf("got %d %s", want.Code, want.Body)
 	}
 	for name, path := range map[string]string{
-		"old link": "/s/" + old + "/", "card that is off": "/s/" + card.Token + "/",
-		"card that is off, no slash": "/s/" + card.Token, "file": "/s/" + card.Token + "/style.css",
-		"alias of a card that is off": "/s/my-card", "unknown alias": "/s/nobody", "nothing": "/s/", "root": "/",
+		"old link": "/s/" + old + "/", "site that is off": "/s/" + site.Token + "/",
+		"site that is off, no slash": "/s/" + site.Token, "file": "/s/" + site.Token + "/style.css",
+		"alias of a site that is off": "/s/my-site", "unknown alias": "/s/nobody", "nothing": "/s/", "root": "/",
 	} {
 		got := s.do("GET", path)
 		if got.Code != want.Code || got.Body.String() != want.Body.String() {
@@ -264,8 +279,8 @@ func TestUnavailable(t *testing.T) {
 }
 
 func TestRefused(t *testing.T) {
-	s := newSite(t)
-	base := "/s/" + s.card(map[string]string{"index.html": "x", "sw.js": "x"}).Token
+	s := newFixture(t)
+	base := "/s/" + s.site(map[string]string{"index.html": "x", "sw.js": "x"}).Token
 	if w := s.do("POST", base+"/"); w.Code != 405 {
 		t.Errorf("POST: %d", w.Code)
 	}
@@ -277,15 +292,15 @@ func TestRefused(t *testing.T) {
 	}
 }
 
-// TestSymlink checks that a link inside a card cannot lead out of it.
+// TestSymlink checks that a link inside a site cannot lead out of it.
 func TestSymlink(t *testing.T) {
-	s := newSite(t)
-	card := s.card(example)
-	dir := filepath.Join(s.store.Root().Name(), "shares", "cards", card.ID, "files", card.Version)
-	if err := os.Symlink("../../card.json", filepath.Join(dir, "out.txt")); err != nil {
+	s := newFixture(t)
+	site := s.site(example)
+	dir := filepath.Join(s.store.Root().Name(), "shares", "sites", site.ID, "files", site.Version)
+	if err := os.Symlink("../../site.json", filepath.Join(dir, "out.txt")); err != nil {
 		t.Fatal(err)
 	}
-	if w := s.do("GET", "/s/"+card.Token+"/out.txt"); w.Code != http.StatusNotFound {
+	if w := s.do("GET", "/s/"+site.Token+"/out.txt"); w.Code != http.StatusNotFound {
 		t.Errorf("status = %d", w.Code)
 	}
 	if _, err := fs.Stat(os.DirFS(dir), "out.txt"); err != nil {

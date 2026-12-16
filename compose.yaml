@@ -1,0 +1,47 @@
+name: static-share
+
+x-app: &app
+  build: .
+  image: static-share
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+services:
+  # The owner's pages. The only one that can change anything.
+  admin:
+    <<: *app
+    command: ["admin"]
+    environment:
+      SHARE_URL: ${SHARE_URL:?Copy .env.example to .env and fill it in}
+      ADMIN_URL: ${ADMIN_URL:?Copy .env.example to .env and fill it in}
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-95}
+    volumes:
+      - data:/data
+    ports:
+      - "127.0.0.1:${ADMIN_PORT:-8081}:8080"
+
+  # What visitors see. It reads the sites and nothing else.
+  client:
+    <<: *app
+    command: ["client"]
+    environment:
+      SHARE_URL: ${SHARE_URL:?Copy .env.example to .env and fill it in}
+      TRUST_PROXY: ${TRUST_PROXY:-}
+    volumes:
+      - type: volume
+        source: data
+        target: /data/shares
+        read_only: true
+        volume:
+          subpath: shares
+    ports:
+      - "127.0.0.1:${SHARE_PORT:-8080}:8080"
+    depends_on: # the admin makes the folder that this one reads
+      admin:
+        condition: service_healthy
+
+volumes:
+  data:
