@@ -277,6 +277,7 @@ A new page or layout gets a mockup before it is built.
 | `GET`, `POST /sites/:id/icon`, `GET /sites/:id/icons/:sum` | Icon |
 | `GET /sites/:id/qr` | The shapes of the QR code |
 | `GET /uploads/:id`, `POST /uploads/:id/fix`, `/publish`, `DELETE /uploads/:id` | Publish a new site, and the choices on the Check page |
+| `GET /templates`, `GET /sites/:id/made`, `PUT /drafts/:id/made` | Templates with their text; how a site was made |
 | `POST /drafts`, `GET`, `PUT` and `DELETE /drafts/:id/files/*`, `POST /drafts/:id/check`, `/publish`, `DELETE /drafts/:id` | The editor |
 | `POST /groups`, `PATCH` and `DELETE /groups/:id`, `PUT /sites/:id/group` | Groups; put a site in one |
 | `GET`, `POST /templates`, `GET`, `PUT`, `DELETE /templates/:id`, `POST /templates/:id/copy` | Templates |
@@ -464,18 +465,19 @@ A folder, or a ZIP of one:
 | `index.html` | The page, with places for the answers |
 | `style.css` | Its style |
 | `page.js` | Optional: a script of its own |
+| other text files | Optional: filled with answers too, such as a calendar entry |
 | pictures | Optional: shown only in the app, as examples |
 
 A question has a type: `text`, `long`, `date`, `time`, `list`, `choice`, `photo`, `place`, `phone`, `url`, `email`, or `rows` for a list of things that each have several parts.
 
-The page uses a very small language: `{{name}}` is an answer, `{{#name}}...{{/name}}` is shown if there is an answer or once for each row, and `{{^name}}...{{/name}}` if there is none. Every answer is escaped. A link in an answer is kept only if it starts with `http`, `https`, `mailto` or `tel`.
+The page uses a very small language: `{{name}}` is an answer, `{{#name}}...{{/name}}` is shown if there is an answer or once for each row, and `{{^name}}...{{/name}}` if there is none. The words on the page belong to the template, so they are changed in a copy of it. Every answer is escaped. A link in an answer is kept only if it starts with `http`, `https`, `mailto` or `tel`.
 
 ### 7.2 Filling one in
 
 - **The browser makes the page,** with one small renderer. The preview and the published site therefore cannot differ. The finished files go through the same check and publishing as an upload.
 - Photos are made smaller in the browser first, which also removes where they were taken.
-- What the owner typed is kept in the browser until it is published, photos too.
-- Example pictures are drawings. They are only for the preview and are never published.
+- What the owner typed for a new site is kept in the browser until it is published, photos too. "Start over" goes back to the example.
+- Example pictures are drawings, and are marked as examples. They are only for the preview and are never published.
 - Each site made from a template keeps **its own copy of that template** and the answers, in `data/admin/made/`. Changing or deleting the template never touches the site, and its answers can always be edited. They belong to one version of the files, so "Undo" also brings back the answers from before, and uploading other files turns it into an ordinary site.
 
 ### 7.3 The owner's own

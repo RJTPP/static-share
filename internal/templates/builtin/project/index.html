@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{title}}</title>
+    <meta property="og:title" content="{{title}}">
+    <meta property="og:description" content="{{line}}">
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body class="{{style}}">
+    <main>
+      <header data-len="{{title.length}}">
+        <div class="words">
+          <h1>{{title}}</h1>
+          <p class="line">{{line}}</p>
+          {{#url}}
+            <p class="do"><a class="btn" href="{{url.href}}" target="_blank" rel="noopener">{{#button}}{{button}}{{/button}}{{^button}}Try it{{/button}}</a></p>
+          {{/url}}
+        </div>
+        {{#photos.first}}
+          <figure class="main"><button data-shot data-title="{{caption}}" aria-label="Open picture 1"><img src="{{src}}" alt="{{caption}}"></button>{{#caption}}<figcaption>{{caption}}</figcaption>
+            {{/caption}}
+          </figure>
+        {{/photos.first}}
+      </header>
+      {{#features}}
+        <section class="features">
+          <ul>
+            {{#features.items}}
+              <li>{{line}}</li>
+            {{/features.items}}
+          </ul>
+        </section>
+      {{/features}}
+      {{#story}}
+        <section class="story">
+          <h2>Why I made it</h2>
+          <p>{{story.lines}}</p>
+        </section>
+      {{/story}}
+      {{#photos.many}}
+        <section class="more">
+          <ul>
+            {{#photos.rest}}
+              <li><button data-shot data-title="{{caption}}" aria-label="Open picture {{n}}"><img src="{{src}}" alt="{{caption}}" loading="lazy"></button>{{#caption}}<p>{{caption}}</p>
+                {{/caption}}
+              </li>
+            {{/photos.rest}}
+          </ul>
+        </section>
+      {{/photos.many}}
+      <footer>
+        {{#by}}
+          <p>Made by {{by}}</p>{{/by}}{{#code}}<a href="{{code.href}}" target="_blank" rel="noopener">{{code.host}}</a>{{/code}}</footer>
+    </main>
+    <script src="page.js"></script>
+  </body>
+</html>

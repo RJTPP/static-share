@@ -1,0 +1,40 @@
+// Opens a picture large. Swipe, the arrow keys and the buttons move between pictures.
+(() => {
+  const shots = [...document.querySelectorAll('[data-shot]')];
+  if (!shots.length) return;
+  document.querySelector('.viewer')?.remove();
+  const box = document.createElement('dialog');
+  box.className = 'viewer';
+  box.setAttribute('aria-label', 'Pictures');
+  const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  box.innerHTML = `<header><span></span><button aria-label="Close">${icon('M6 6l12 12M18 6 6 18')}</button></header><img alt=""><footer><button aria-label="Previous">${icon('M15 5l-7 7 7 7')}</button><div aria-live="polite"></div><button aria-label="Next">${icon('M9 5l7 7-7 7')}</button></footer>`;
+  document.body.append(box);
+  const [close, back, next] = box.querySelectorAll('button');
+  let at = 0;
+  const show = (n) => {
+    at = (n + shots.length) % shots.length;
+    const from = shots[at];
+    const old = box.querySelector('img');
+    const img = old.cloneNode();
+    img.src = from.querySelector('img').src;
+    img.alt = from.querySelector('img').alt;
+    old.replaceWith(img);
+    box.querySelector('span').textContent = shots.length > 1 ? `${at + 1} of ${shots.length}` : '';
+    const words = box.querySelector('div');
+    words.textContent = '';
+    const title = document.createElement('b');
+    title.textContent = from.dataset.title || '';
+    words.append(title, from.dataset.text || '');
+    back.hidden = next.hidden = shots.length < 2;
+    if (!box.open) box.showModal();
+  };
+  shots.forEach((s, i) => s.addEventListener('click', () => show(i)));
+  close.addEventListener('click', () => box.close());
+  back.addEventListener('click', () => show(at - 1));
+  next.addEventListener('click', () => show(at + 1));
+  box.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') show(at - 1); if (e.key === 'ArrowRight') show(at + 1); });
+  let x = 0;
+  box.addEventListener('touchstart', (e) => { x = e.touches[0].clientX; }, { passive: true });
+  box.addEventListener('touchend', (e) => { const d = e.changedTouches[0].clientX - x; if (Math.abs(d) > 50) show(at - Math.sign(d)); });
+  box.addEventListener('close', () => shots[at].focus({ preventScroll: true }));
+})();

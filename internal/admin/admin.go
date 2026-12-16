@@ -30,6 +30,7 @@ type Handler struct {
 	owner   *ownerStore
 	icons   *icons
 	groups  *groups
+	made    made
 	logins  *auth.Limiter
 	sizes   sizes
 	mux     *http.ServeMux
@@ -49,9 +50,10 @@ func New(cfg *config.Config, sites *store.Store) (*Handler, error) {
 		return nil, err
 	}
 	h := &Handler{
-		cfg: cfg, sites: sites, uploads: up, owner: &ownerStore{root: sites.Root()}, icons: pictures, groups: &groups{root: sites.Root()},
+		cfg: cfg, sites: sites, uploads: up, owner: &ownerStore{root: sites.Root()}, icons: pictures, groups: &groups{root: sites.Root()}, made: made{root: sites.Root()},
 		logins: auth.NewLimiter(5, 15*time.Minute), mux: http.NewServeMux(),
 	}
+	h.made.tidy(sites)
 	if err := h.firstSettings(); err != nil {
 		return nil, err
 	}
@@ -77,7 +79,9 @@ func (h *Handler) routes() {
 	on("DELETE /api/sites/{id}", h.deleteSite)
 	on("POST /api/sites/{id}/new-link", h.newLink)
 	on("GET /api/sites/{id}/files", h.listFiles)
+	on("GET /api/sites/{id}/files/{path...}", h.readSiteFile)
 	on("POST /api/sites/{id}/files", h.replace)
+	on("GET /api/sites/{id}/made", h.showMade)
 	on("POST /api/sites/{id}/check", h.recheck)
 	on("POST /api/sites/{id}/undo", h.undo)
 	on("GET /api/sites/{id}/download", h.download)
@@ -93,7 +97,10 @@ func (h *Handler) routes() {
 	on("DELETE /api/groups/{id}", h.deleteGroup)
 
 	on("GET /api/uploads/{id}", h.showUpload)
+	on("GET /api/templates", h.listTemplates)
+
 	on("POST /api/drafts", h.startDraft)
+	on("PUT /api/drafts/{id}/made", h.writeMade)
 	on("GET /api/drafts/{id}/files/{path...}", h.readDraftFile)
 	on("PUT /api/drafts/{id}/files/{path...}", h.writeDraftFile)
 	on("DELETE /api/drafts/{id}/files/{path...}", h.deleteDraftFile)
@@ -113,6 +120,7 @@ func (h *Handler) Tidy() {
 	if err := h.sites.Tidy(time.Now()); err != nil {
 		slog.Error("could not tidy up the sites", "error", web.Cause(err))
 	}
+	h.made.tidy(h.sites)
 }
 
 // open lists the few addresses that work without a login.
@@ -139,6 +147,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case r.URL.Path == "/reach":
 		reachPage(w)
+		return
+	case r.URL.Path == "/frame":
+		framePage(w)
 		return
 	case !strings.HasPrefix(r.URL.Path, "/api/"):
 		shell(w, r)

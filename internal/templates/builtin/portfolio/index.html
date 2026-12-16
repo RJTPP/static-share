@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{name}}</title>
+    <meta property="og:title" content="{{name}}">
+    <meta property="og:description" content="{{role}}">
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body class="{{style}}">
+    <main>
+      <header data-len="{{name.length}}">
+        <h1>{{name}}</h1>
+        <p class="role">{{role}}</p>
+        {{#about}}
+          <p class="about">{{about.lines}}</p>
+        {{/about}}
+        <p class="do">{{#email}}<a class="btn" href="{{email.href}}">Write to me</a>{{/email}}{{#links}}{{#links.items}}<a class="btn more" href="{{url.href}}" target="_blank" rel="noopener">{{label}}</a>{{/links.items}}{{/links}}</p>
+      </header>
+      {{#pieces}}
+        <section class="work" aria-label="Work">
+          {{#style.studio}}
+            {{#pieces.many}}
+              <div class="switch" role="group" aria-label="View" hidden><button aria-pressed="true">Pictures</button><button aria-pressed="false">List</button></div>
+            {{/pieces.many}}
+          {{/style.studio}}
+          <ul>
+            {{#pieces.items}}
+              <li><button data-shot data-title="{{title}}" data-text="{{text}}" aria-label="Open {{title}}"><img src="{{src}}" alt="{{title}}" loading="lazy"></button><div class="words">
+                  {{#title}}
+                    <h2>{{title}}</h2>
+                  {{/title}}
+                  {{#text}}
+                    <p>{{text.lines}}</p>
+                  {{/text}}
+                </div>
+              </li>
+            {{/pieces.items}}
+          </ul>
+        </section>
+      {{/pieces}}
+      {{#email}}
+        <footer><a href="{{email.href}}">{{email}}</a></footer>
+      {{/email}}
+    </main>
+    <script src="page.js"></script>
+  </body>
+</html>

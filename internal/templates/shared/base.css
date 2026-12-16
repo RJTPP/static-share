@@ -1,0 +1,58 @@
+@font-face {
+  font-family: Jakarta;
+  src: url(font.woff2) format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+* { box-sizing: border-box; margin: 0; min-width: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  font: 500 17px/1.55 Jakarta,system-ui,sans-serif;
+  overflow-wrap: break-word;
+  background: var(--bg);
+  color: var(--ink);
+  --serif: ui-serif,"New York",Georgia,"Noto Serif",serif;
+  --mono: ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace;
+}
+ol, ul { list-style: none; padding: 0; }
+dd { margin: 0; }
+img, svg { display: block; }
+a { color: inherit; }
+h1, h2, h3 { text-wrap: balance; }
+p, li, dd { text-wrap: pretty; }
+input { color: inherit; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.do { display: flex; flex-wrap: wrap; gap: 10px; }
+[hidden] { display: none!important; }
+.btn {
+  flex: 1 1 auto;
+  min-height: 52px;
+  padding: 12px 18px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-weight: 700;
+  text-decoration: none;
+  border-radius: 16px;
+  transition: scale .3s cubic-bezier(.3,1.6,.5,1),background-color .2s,color .2s;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:active { scale: .96; transition-duration: .06s; }
+:is(.btn,button,a,summary,input):focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+[data-len~=tall] h1,
+h1[data-len~=tall] {
+  line-height: 1.35!important;
+  letter-spacing: 0!important;
+}
+@media (hover: hover) {
+  .btn:hover { filter: brightness(1.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none!important; transition: none!important; }
+}

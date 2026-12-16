@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{title}}</title>
+    <meta property="og:title" content="{{title}}">
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body class="{{style}}">
+    <main>
+      <header data-len="{{title.length}}">
+        <p class="meta">{{#place}}<span>{{place}}</span>{{/place}}{{#when}}<span>{{when}}</span>{{/when}}</p>
+        <h1>{{title}}</h1>
+        {{#intro}}
+          <p class="intro">{{intro.lines}}</p>
+        {{/intro}}
+      </header>
+      {{#photos}}
+        <ul class="photos" tabindex="-1">
+          {{#photos.items}}
+            <li><button data-shot data-title="{{caption}}" aria-label="Open photo {{n}}"><img src="{{src}}" alt="{{caption}}" loading="lazy">{{#caption}}<span>{{caption}}</span>{{/caption}}</button></li>
+          {{/photos.items}}
+        </ul>
+      {{/photos}}
+    </main>
+    <script src="page.js"></script>
+  </body>
+</html>

@@ -50,7 +50,7 @@ ${site.live ? linkBox(site) : h`<p class="dim">${t("site.offText")}</p>`}
 <div class="live"><label for="live">${t(site.live ? "sites.live" : "sites.off")}</label><input class="sw" type="checkbox" role="switch" id="live" ${site.live && "checked"} data-in="live" data-id="${id}"></div>
 </section>
 <div class="stack l">
-${group(leads(`/sites/${id}/files`, "file", t("site.files"), size(site.size)))}
+${group(site.template && leads(`/sites/${id}/answers`, "edit", t("fill.edit"), ""), leads(`/sites/${id}/files`, "file", t("site.files"), size(site.size)))}
 ${group(opens(id, "gate", "lock", t("gate.title"), who(site)), opens(id, "link", "link", t("site.link"), site.alias || t("site.random")))}
 ${group(opens(id, "name", "edit", t("name.title"), ""), opens(id, "icon", "picture", t("icon.title"), ""))}
 ${group(opens(id, "delete", "delete", t("site.delete"), "", true))}

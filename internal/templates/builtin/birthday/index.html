@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Happy birthday, {{name}}!</title>
+    <meta property="og:title" content="Happy birthday, {{name}}!">
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body class="{{style}}">
+    <main>
+      <header class="hero" data-len="{{name.length}}">
+        <h1><span>Happy birthday,</span> {{name}}!</h1>
+        {{#age}}
+          <p class="age" aria-label="Turning {{age}}">{{age}}</p>
+        {{/age}}
+      </header>
+      {{#style.party}}
+        <section class="wish">
+          <svg class="cake" viewBox="0 0 400 300" aria-hidden="true"><g class="candles"><g><path class="stick" d="M112 92h14v58h-14z"/><path class="flame" d="M119 48q20 26 0 42-20-16 0-42z"/></g><g><path class="stick" d="M153 84h14v58h-14z"/><path class="flame" d="M160 40q20 26 0 42-20-16 0-42z"/></g><g><path class="stick" d="M194 80h14v58h-14z"/><path class="flame" d="M201 36q20 26 0 42-20-16 0-42z"/></g><g><path class="stick" d="M235 84h14v58h-14z"/><path class="flame" d="M242 40q20 26 0 42-20-16 0-42z"/></g><g><path class="stick" d="M276 92h14v58h-14z"/><path class="flame" d="M283 48q20 26 0 42-20-16 0-42z"/></g></g><ellipse cx="200" cy="276" rx="186" ry="20" fill="#3d2a8c"/><path fill="#fff6e6" d="M50 150h300v102q0 22-22 22H72q-22 0-22-22z"/><path fill="#ff8fb1" d="M50 196h300v26H50z"/><path fill="#ff5d7d" d="M50 152q0-28 28-28h244q28 0 28 28v22q-12 26-25 0t-25 0-25 4-25-4-25 0-25 6-25-6-25 0-25 4-25-4-25 0-25 0z"/><path fill="none" stroke="#ffb3c6" stroke-width="7" stroke-linecap="round" d="M80 140h60"/></svg><button class="btn blow" type="button">Blow out the candles</button><div class="confetti" aria-hidden="true"></div>
+        </section>
+      {{/style.party}}
+      {{#style.stack}}
+        {{#photos}}
+          <section class="pile" aria-label="Photos">
+            <ul>
+              {{#photos.items}}
+                <li><button data-shot data-title="{{caption}}" aria-label="Open photo {{n}}"><img src="{{src}}" alt="{{caption}}"><span>{{caption}}</span></button></li>
+              {{/photos.items}}
+            </ul>{{#photos.many}}<button class="btn turn" type="button">Next photo</button>{{/photos.many}}</section>
+        {{/photos}}
+      {{/style.stack}}
+      <section class="letter"><button class="btn open" type="button" aria-expanded="true" aria-controls="words" hidden>Open your letter</button><div class="paper" id="words" tabindex="-1">
+          <p>{{message.lines}}</p>
+          {{#from}}
+            <p class="from">{{from}}</p>
+          {{/from}}
+        </div>
+      </section>
+      {{#style.party}}
+        {{#photos}}
+          <ul class="grid">
+            {{#photos.items}}
+              <li><button data-shot data-title="{{caption}}" aria-label="Open photo {{n}}"><img src="{{src}}" alt="{{caption}}"></button></li>
+            {{/photos.items}}
+          </ul>
+        {{/photos}}
+      {{/style.party}}
+    </main>
+    <script src="page.js"></script>
+  </body>
+</html>

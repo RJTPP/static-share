@@ -34,7 +34,10 @@ func listOf(files fs.FS) ([]draftFile, error) {
 
 // startDraft makes a draft: a copy of a site's files, or an empty one for a new site.
 func (h *Handler) startDraft(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Site string }
+	var in struct {
+		Site  string
+		Empty bool // without the site's files, because all of them are made again
+	}
 	if err := readJSON(w, r, &in); err != nil {
 		h.failed(w, r, err)
 		return
@@ -52,7 +55,7 @@ func (h *Handler) startDraft(w http.ResponseWriter, r *http.Request) {
 	if in.Site == "" {
 		err = h.uploads.root.Mkdir(up.files(), 0o755)
 	} else {
-		err = h.draftOf(up, in.Site)
+		err = h.draftOf(up, in.Site, in.Empty)
 	}
 	if err == nil {
 		err = h.uploads.write(up)
@@ -69,12 +72,15 @@ func (h *Handler) startDraft(w http.ResponseWriter, r *http.Request) {
 	reply(w, map[string]any{"id": up.ID, "files": list, "preview": h.previewURL(up.ID, true)})
 }
 
-func (h *Handler) draftOf(up *upload, id string) error {
+func (h *Handler) draftOf(up *upload, id string, empty bool) error {
 	site, err := h.sites.Get(id)
 	if err != nil {
 		return err
 	}
 	up.SiteID, up.Version = site.ID, site.Version
+	if empty {
+		return h.uploads.root.Mkdir(up.files(), 0o755)
+	}
 	return store.CopyTree(h.uploads.root, h.sites.FilesPath(site), up.files())
 }
 
@@ -114,18 +120,7 @@ func (h *Handler) inDraft(r *http.Request, do func(up *upload, files *os.Root, n
 // readDraftFile sends a file as it is. If it is opened by itself it must not act as an admin page.
 func (h *Handler) readDraftFile(w http.ResponseWriter, r *http.Request) {
 	err := h.inDraft(r, func(_ *upload, files *os.Root, name string) error {
-		f, err := files.Open(name)
-		if errors.Is(err, fs.ErrNotExist) {
-			return store.ErrNotFound
-		}
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
-		w.Header().Set("Content-Type", "application/octet-stream")
-		_, err = io.Copy(w, f)
-		return err
+		return sendFile(w, files, name)
 	})
 	if err != nil {
 		h.failed(w, r, err)

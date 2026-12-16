@@ -15,7 +15,7 @@ export const dialogs = {};
 
 /* the frame */
 
-const places = [["/", "nav.sites", "sites"], ["/settings", "nav.settings", "settings"]];
+const places = [["/", "nav.sites", "sites"], ["/templates", "nav.templates", "templates"], ["/settings", "nav.settings", "settings"]];
 
 export const heading = (text) => h`<h1 tabindex="-1">${text}</h1>`;
 
@@ -44,10 +44,10 @@ actions.skip = () => $("h1").focus();
 /* fields */
 
 // field is a labelled input with room for a message below it. Options: value, help, optional, max,
-// secret (a password), before (text in front), type, more (attributes).
+// long (several lines), secret (a password), before (text in front), type, more (attributes).
 export function field(id, label, o = {}) {
   const common = h`id="${id}" ${o.max && h`maxlength="${o.max}"`} ${(o.help || o.before) && h`aria-describedby="${id}-m"`} ${o.more}`;
-  let input = h`<input class="in" type="${o.type || "text"}" value="${o.value || ""}" ${common}>`;
+  let input = o.long ? h`<textarea class="in" ${common}>${`\n${o.value || ""}`}</textarea>` : h`<input class="in" type="${o.type || "text"}" value="${o.value || ""}" ${common}>`;
   if (o.secret) {
     input = h`<div class="pre"><input class="in lp" type="password" data-secret="yes" ${common}><button type="button" class="ib" data-do="eye" aria-label="${t("app.showPassword")}" aria-pressed="false">${icon("show")}</button></div>`;
   } else if (o.before) {

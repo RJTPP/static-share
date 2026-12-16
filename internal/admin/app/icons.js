@@ -38,6 +38,7 @@ const shapes = {
   device: '<rect x="3" y="5" width="18" height="12" rx="2.5"/><path d="M8 21h8M12 17v4"/>',
   logout: '<path d="M14 5h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-4M10 8l-4 4 4 4M6 12h9"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  up: '<path d="m7 14 5-5 5 5"/>',
   fold: '<path d="m7 10 5 5 5-5"/>',
   offline: '<path d="m4 4 16 16M8.5 15a5 5 0 0 1 7 0M5 11.5a10 10 0 0 1 4-2.5M19 11.5a10 10 0 0 0-5.5-2.9M12 18.5v.1"/>',
 };

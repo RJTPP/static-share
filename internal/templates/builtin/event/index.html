@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{title}}</title>
+    <meta property="og:title" content="{{title}}">
+    <meta property="og:description" content="{{date.full}}{{#time}}, {{time}}{{/time}}. {{place}}">
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body class="{{style}}">
+    <main>
+      <header class="hero" data-len="{{title.length}}">
+        {{#style.poster}}
+          <svg class="art" viewBox="0 0 400 560" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="200" cy="300" r="172" fill="#ffd23f"/></svg>
+          <p class="big" aria-hidden="true">{{date.day}}</p>
+          <svg class="art front" viewBox="0 0 400 560" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M-400 408q100-46 200-14t200 10 200-20 200 14 400-10v400H-400z" fill="#ff8fb8"/><path d="M-400 446q120 26 240-4t240 12 240-10 480 6v300H-400z" fill="#ffb7d2"/></svg>
+        {{/style.poster}}
+        {{#style.dusk}}
+          <svg class="art" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+            <path fill="#4a3382" d="M0 0h1200v800H0z"/><path fill="#70479b" d="M0 330q300-40 600 0t600 0v470H0z"/><path fill="#a95c9f" d="M0 440q300 36 600 0t600 0v360H0z"/><path fill="#e3829a" d="M0 535q300-30 600 0t600 0v265H0z"/><path fill="#ffb491" d="M0 620q300 22 600 0t600 0v180H0z"/>
+            <circle cx="742" cy="640" r="62" fill="#ffe2a8"/>
+            <path fill="#54337a" d="M0 800V680h90V610h60V660h70V630h100V570h50V650h60V595h90V640h40V538h46V490h14V538h46V630h80V575h70V650h80V560h60V620h90V660h60V600h94V800z"/><path fill="#2d1b55" d="M0 800V708h70V664h56V724h60V628h74V694h60V656h70V730h66V678h84V740h50V654h70V738h66V692h72V750h74V646h66V700h64V668h70V716h60V680h68V800z"/><path fill="#ffe2a8" d="M89 695h9v12h-9zM276 730h9v12h-9zM341 705h9v12h-9zM365 684h9v12h-9zM478 719h9v12h-9zM741 717h9v12h-9zM765 730h9v12h-9zM888 697h9v12h-9zM959 730h9v12h-9zM983 743h9v12h-9zM1094 738h9v12h-9zM1150 715h9v12h-9zM1174 728h9v12h-9z"/></svg>
+          <svg class="lights" viewBox="0 0 1600 130" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path d="M0 14Q200 150 400 30Q600 150 800 14Q1000 150 1200 30Q1400 150 1600 14" fill="none" stroke="#2d1b55" stroke-width="2.5"/><g class="bulbs"><circle cx="22" cy="34"/><circle cx="67" cy="58"/><circle cx="111" cy="76"/><circle cx="156" cy="87"/><circle cx="200" cy="92"/><circle cx="244" cy="91"/><circle cx="289" cy="83"/><circle cx="333" cy="69"/><circle cx="378" cy="49"/><circle cx="422" cy="49"/><circle cx="467" cy="69"/><circle cx="511" cy="83"/><circle cx="556" cy="91"/><circle cx="600" cy="92"/><circle cx="644" cy="87"/><circle cx="689" cy="76"/><circle cx="733" cy="58"/><circle cx="778" cy="34"/><circle cx="822" cy="34"/><circle cx="867" cy="58"/><circle cx="911" cy="76"/><circle cx="956" cy="87"/><circle cx="1000" cy="92"/><circle cx="1044" cy="91"/><circle cx="1089" cy="83"/><circle cx="1133" cy="69"/><circle cx="1178" cy="49"/><circle cx="1222" cy="49"/><circle cx="1267" cy="69"/><circle cx="1311" cy="83"/><circle cx="1356" cy="91"/><circle cx="1400" cy="92"/><circle cx="1444" cy="87"/><circle cx="1489" cy="76"/><circle cx="1533" cy="58"/><circle cx="1578" cy="34"/></g></svg>
+        {{/style.dusk}}
+        <div class="words">
+          {{#host}}
+            <p class="host">{{host}}</p>
+          {{/host}}
+          <h1>{{title}}</h1>
+          <p class="when"><span>{{date.weekday}}</span> <b>{{date.day}}</b> <span>{{date.month}}</span></p>
+          <p class="count" data-date="{{date}}" hidden></p>
+        </div>
+        {{#style.supper}}
+          <svg class="fruit" viewBox="0 0 300 170" aria-hidden="true"><path fill="#3f7a4a" d="M150 70Q110 8 36 20q26 62 114 50zM156 70Q190 2 268 18q-22 64-112 52z"/><path fill="#ee5138" d="M104 58c34-14 68 10 68 52s-34 56-68 52-62-18-62-56 28-60 62-48z"/><path fill="#f6674b" d="M198 56c38-12 66 14 64 54s-34 56-70 52-58-24-54-60 26-58 60-46z"/><path fill="none" stroke="#ffb7a0" stroke-width="7" stroke-linecap="round" d="M62 92q-8 12-5 24M160 92q-7 12-4 24"/><path fill="#2c5c38" d="M104 62l-22-12 20 1 6-20 9 18 22-4-15 15 10 17-19-9-16 13 3-18zM200 60l-21-13 20 1 8-20 7 18 23-2-16 14 8 18-18-10-17 12 4-17z"/><path fill="#f2b632" d="M22 70q2 16 14 18-12 3-14 18-2-15-14-18 12-2 14-18zM282 84q2 14 12 16-10 3-12 16-2-13-12-16 10-2 12-16z"/></svg>
+        {{/style.supper}}
+      </header>
+      <div class="rest">
+        <section class="facts">
+          <dl>
+            {{#time}}
+              <div>
+                <dt>Time</dt>
+                <dd>{{time}}{{#end}} to {{end}}{{/end}}</dd>
+              </div>
+            {{/time}}
+            <div>
+              <dt>Place</dt>
+              <dd>{{place}}{{#address}}<small>{{address}}</small>{{/address}}</dd>
+            </div>
+          </dl>
+          <p class="do"><a class="btn" href="https://www.google.com/maps/search/?api=1&amp;query={{where.url}}" target="_blank" rel="noopener">Map</a><a class="btn" href="event.ics">Add to calendar</a></p>
+        </section>
+        {{#photo}}
+          <figure class="photo"><img src="{{photo}}" alt=""></figure>
+        {{/photo}}
+        {{#message}}
+          <section class="message">
+            <p>{{message.lines}}</p>
+          </section>
+        {{/message}}
+        {{#menu}}
+          <section class="menu">
+            <h2>On the menu</h2>
+            <ul>
+              {{#menu.items}}
+                <li>{{line}}</li>
+              {{/menu.items}}
+            </ul>
+          </section>
+        {{/menu}}
+        {{#plan}}
+          <section class="plan">
+            <h2>The plan</h2>
+            <ol>
+              {{#plan.items}}
+                <li>{{#time}}<time>{{time}}</time>{{/time}}<span>{{text}}</span></li>
+              {{/plan.items}}
+            </ol>
+          </section>
+        {{/plan}}
+        {{#know}}
+          <section class="know">
+            <h2>Good to know</h2>
+            <ul>
+              {{#know.items}}
+                <li>{{line}}</li>
+              {{/know.items}}
+            </ul>
+          </section>
+        {{/know}}
+        {{#way}}
+          <section class="reply" data-way="{{way}}" data-to="{{to}}" data-title="{{title}}" data-when="{{date.full}}">
+            <h2>Can you come?</h2>
+            {{#by}}
+              <p>Reply by {{by.short}}</p>
+            {{/by}}
+            <p class="do"><a class="btn yes" href="#">I’m coming</a><a class="btn no" href="#">I can’t</a></p>
+            <p class="to">{{to}}</p>
+          </section>
+        {{/way}}
+      </div>
+    </main>
+    <script src="page.js"></script>
+  </body>
+</html>

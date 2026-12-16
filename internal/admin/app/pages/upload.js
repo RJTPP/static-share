@@ -11,6 +11,8 @@ import { cheer } from "../star.js";
 import { actions, busy, dialogs, field, forms, heading, inputs, keep as keepButton, message, refuse, shell, toast } from "../ui.js";
 import { leaving, route } from "../route.js";
 import { paint } from "../code.js";
+import { loadTemplates, template } from "../templates.js";
+import { sample } from "./templates.js";
 import { gateFields, readGate } from "../gate.js";
 import { area, current, forget, prepare } from "../upload.js";
 import { aliasField, copyText, filesLive, linkBox } from "./site.js";
@@ -20,10 +22,15 @@ import { code } from "./qr.js";
 let queued = false; // "Create site" was pressed before the upload was done
 
 // waysPage offers the ways to make a site.
-export const waysPage = () => shell(h`<div class="stack l">${heading(t("new.title"))}<div class="start">
+export async function waysPage() {
+  await loadTemplates();
+  const fan = [["portfolio", "print"], ["birthday", "party"], ["event", "poster"]].map(([id, style]) => sample(template(id), { name: "thumb" }, style));
+  return shell(h`<div class="stack l">${heading(t("new.title"))}<div class="start">
+<a class="way" href="/templates"><span class="fan" aria-hidden="true" inert>${fan}</span><span class="btn">${t("new.template")}</span><span class="dim">${t("new.templateHint")}</span></a>
 <a class="way" href="/new/upload"><span class="box" aria-hidden="true">${icon("upload")}<i>index.html</i><i>style.css</i><i>photo.jpg</i></span><span class="btn">${t("new.uploadTitle")}</span><span class="dim">${t("new.uploadHint")}</span></a>
 <a class="way" href="/new/code"><span class="box snip" aria-hidden="true">${snippet}</span><span class="btn">${t("edit.paste")}</span><span class="dim">${t("new.codeHint")}</span></a>
 </div></div>`, { back: ["/", t("sites.title")] });
+}
 
 const snippet = ["<h1>Hello</h1>", '<p class="new">', "  It’s me", "</p>"].map((line) => h`<code>${raw(paint("html", line).trimEnd())}</code>`);
 

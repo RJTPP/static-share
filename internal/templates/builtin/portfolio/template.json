@@ -1,0 +1,99 @@
+{
+  "name": "Portfolio",
+  "about": "Your work and the story behind it",
+  "kind": "work",
+  "uses": [ "viewer" ],
+  "styles": [ [ "studio", "Studio" ], [ "print", "Prints" ] ],
+  "groups": [
+    {
+      "name": "The basics",
+      "open": true,
+      "questions": [
+        {
+          "key": "name",
+          "label": "Your name",
+          "type": "text",
+          "max": 60,
+          "required": true,
+          "sample": "Odile Marchetti"
+        },
+        {
+          "key": "role",
+          "label": "What do you do?",
+          "type": "text",
+          "max": 80,
+          "required": true,
+          "sample": "Illustrator and print maker"
+        },
+        {
+          "key": "about",
+          "label": "About you",
+          "type": "long",
+          "max": 800,
+          "sample": "I draw small, quiet places and print them by hand, in editions of forty. Most start as a sketch on a train."
+        },
+        { "key": "email", "label": "Email", "type": "email", "max": 120, "sample": "hello@example.com" }
+      ]
+    },
+    {
+      "name": "Work",
+      "open": true,
+      "questions": [
+        {
+          "key": "pieces",
+          "type": "rows",
+          "item": "Piece",
+          "photos": true,
+          "max": 40,
+          "required": true,
+          "cols": [
+            { "key": "src", "type": "photo", "need": true },
+            { "key": "title", "label": "Title", "type": "text" },
+            { "key": "text", "label": "The story", "type": "long" }
+          ],
+          "sample": [
+            {
+              "src": "samples/vase.svg",
+              "title": "Three tulips",
+              "text": "Four colours, lino on cotton paper. The vase belongs to my neighbour."
+            },
+            {
+              "src": "samples/chair.svg",
+              "title": "The good chair",
+              "text": "From a series about the seats nobody is allowed to use."
+            },
+            {
+              "src": "samples/pears.svg",
+              "title": "A balancing act",
+              "text": "It took eleven pears. We ate the other eight."
+            },
+            {
+              "src": "samples/cat.svg",
+              "title": "Landlord",
+              "text": "He watched me draw him for an hour, then left without a word."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Other places",
+      "questions": [
+        {
+          "key": "links",
+          "type": "rows",
+          "item": "Link",
+          "max": 8,
+          "cols": [
+            { "key": "label", "label": "Name", "type": "text", "need": true },
+            { "key": "url", "label": "Address", "type": "url", "need": true }
+          ],
+          "sample": [
+            { "label": "Shop", "url": "shop.example.com" },
+            { "label": "Newsletter", "url": "news.example.com" }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//StaticShare//Event//EN
+BEGIN:VEVENT
+UID:{{date.compact}}-{{title.slug}}@static-share
+DTSTAMP:{{date.compact}}T000000
+{{#time}}DTSTART:{{date.compact}}T{{time.compact}}00
+{{#end}}DTEND:{{end.date}}T{{end.compact}}00
+{{/end}}{{/time}}{{^time}}DTSTART;VALUE=DATE:{{date.compact}}
+{{/time}}SUMMARY:{{title.ics}}
+LOCATION:{{where.ics}}
+END:VEVENT
+END:VCALENDAR

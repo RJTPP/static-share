@@ -10,6 +10,7 @@ import (
 	"path"
 	"strings"
 
+	"static-share/internal/templates"
 	"static-share/internal/words"
 )
 
@@ -63,6 +64,10 @@ func static(w http.ResponseWriter, r *http.Request) {
 		w.Write(words.File())
 		return
 	}
+	if sample, ok := strings.CutPrefix(name, "samples/"); ok {
+		http.ServeFileFS(w, r, templates.Samples, sample)
+		return
+	}
 	if name == "" || name == "index.html" || path.Ext(name) == "" {
 		w.Header().Set("Cache-Control", "no-store")
 		http.NotFound(w, r)
@@ -95,4 +100,53 @@ addEventListener("message", async (e) => {
 });
 parent.postMessage({ reach: "ready" }, "*");
 </script>`))
+}
+
+// framePage shows a template with the owner's answers while they type. A template can hold any
+// script, and answers can be anything, so this page is locked down: it belongs to no origin, has no
+// cookies and no network, and knows only what the app sends it.
+func framePage(w http.ResponseWriter) {
+	head := w.Header()
+	head.Set("Content-Security-Policy", "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "+
+		"img-src data: blob:; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
+	head.Set("Content-Type", "text/html; charset=utf-8")
+	w.Write([]byte(`<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview</title><style id="css"></style>
+<style>html { scrollbar-width: none } .still * { animation-duration: 0s !important; animation-delay: 0s !important }</style></head><body><script>
+{
+  const pictures = new Map();
+  let shown = "";
+  addEventListener("message", ({ source, data }) => {
+    if (source !== parent || typeof data.page !== "string") return;
+    for (const [name, blob] of data.pictures) pictures.set(name, URL.createObjectURL(blob));
+    const page = new DOMParser().parseFromString(data.page, "text/html");
+    for (const image of page.querySelectorAll("img[src]")) {
+      const own = pictures.get(image.getAttribute("src"));
+      if (own) image.src = own;
+      image.removeAttribute("loading"); // they are here already
+    }
+    const css = document.getElementById("css");
+    if (css.textContent !== data.css) css.textContent = data.css;
+    // Only the body changes while typing, so it does not flash or jump, and its parts do not move in
+    // again. Another design starts from the top.
+    const look = data.id + " " + page.body.className;
+    document.documentElement.lang = page.documentElement.lang;
+    document.body.className = page.body.className + (look === shown ? " still" : "");
+    document.body.innerHTML = page.body.innerHTML;
+    if (look !== shown) scrollTo(0, 0);
+    shown = look;
+    const script = document.createElement("script");
+    script.textContent = data.js;
+    document.body.append(script);
+  });
+  // Nothing here may send a message or open a page, so the app says what a link would do.
+  document.addEventListener("click", (e) => {
+    const link = e.target.closest("a[href]");
+    if (!link) return;
+    e.preventDefault();
+    parent.postMessage({ link: link.getAttribute("href") }, "*");
+  });
+  parent.postMessage({ frame: "ready" }, "*");
+}
+</script></body></html>`))
 }

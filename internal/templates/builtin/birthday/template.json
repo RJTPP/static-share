@@ -1,0 +1,56 @@
+{
+  "name": "Birthday",
+  "about": "A letter, photos and a wish",
+  "kind": "personal",
+  "uses": [ "viewer" ],
+  "styles": [ [ "stack", "Snapshots" ], [ "party", "Candles" ] ],
+  "groups": [
+    {
+      "name": "The basics",
+      "open": true,
+      "questions": [
+        {
+          "key": "name",
+          "label": "Who is it for?",
+          "type": "text",
+          "max": 40,
+          "required": true,
+          "sample": "Mila"
+        },
+        { "key": "age", "label": "Turning", "type": "text", "max": 3, "sample": "30" },
+        {
+          "key": "message",
+          "label": "Your letter",
+          "type": "long",
+          "max": 2000,
+          "required": true,
+          "sample": "I still think about that picnic when we forgot the forks and ate cake with our hands.\n\nMore days like that, please. Happy birthday, my friend."
+        },
+        { "key": "from", "label": "From", "type": "text", "max": 60, "sample": "Love, Lou" }
+      ]
+    },
+    {
+      "name": "Photos",
+      "open": true,
+      "questions": [
+        {
+          "key": "photos",
+          "type": "rows",
+          "item": "Photo",
+          "photos": true,
+          "max": 12,
+          "cols": [
+            { "key": "src", "type": "photo", "need": true },
+            { "key": "caption", "label": "Caption", "type": "text" }
+          ],
+          "sample": [
+            { "src": "samples/cake.svg", "caption": "Make a wish" },
+            { "src": "samples/picnic.svg", "caption": "The picnic" },
+            { "src": "samples/balloons.svg", "caption": "All of them, for you" },
+            { "src": "samples/lanterns.svg", "caption": "One last song" }
+          ]
+        }
+      ]
+    }
+  ]
+}

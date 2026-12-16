@@ -1,0 +1,113 @@
+{
+  "name": "Event",
+  "about": "A dinner, a party, a game night",
+  "kind": "personal",
+  "uses": [ "count" ],
+  "styles": [ [ "poster", "Poster" ], [ "dusk", "Dusk" ], [ "ticket", "Ticket" ], [ "supper", "Supper" ] ],
+  "groups": [
+    {
+      "name": "The basics",
+      "open": true,
+      "questions": [
+        {
+          "key": "title",
+          "label": "What is it?",
+          "type": "text",
+          "max": 60,
+          "required": true,
+          "sample": "Rooftop dinner"
+        },
+        { "key": "host", "label": "Who is inviting?", "type": "text", "max": 60, "sample": "Mira and Jun" },
+        { "key": "date", "label": "Date", "type": "date", "required": true, "sample": "2027-03-20" },
+        { "key": "time", "label": "Starts", "type": "time", "half": true, "sample": "18:30" },
+        { "key": "end", "label": "Ends", "type": "time", "half": true, "sample": "23:00" },
+        {
+          "key": "place",
+          "label": "Place",
+          "type": "text",
+          "max": 80,
+          "required": true,
+          "sample": "Harbour House, top floor"
+        },
+        {
+          "key": "address",
+          "label": "Address, for the map",
+          "type": "text",
+          "max": 160,
+          "sample": "12 Quay Street"
+        }
+      ]
+    },
+    {
+      "name": "Replies",
+      "open": true,
+      "questions": [
+        {
+          "key": "way",
+          "label": "How do guests reply?",
+          "type": "choice",
+          "options": [ [ "", "No replies" ], [ "sms", "Text" ], [ "whatsapp", "WhatsApp" ], [ "email", "Email" ] ],
+          "sample": "sms"
+        },
+        {
+          "key": "to",
+          "label": "Your number or email",
+          "type": "text",
+          "max": 120,
+          "sample": "+1 555 010 0134",
+          "if": "way"
+        },
+        { "key": "by", "label": "Reply by", "type": "date", "sample": "2027-03-10", "if": "way" }
+      ]
+    },
+    {
+      "name": "Message",
+      "questions": [
+        {
+          "key": "message",
+          "label": "Message",
+          "type": "long",
+          "max": 600,
+          "sample": "The city looks best from up here. Come hungry and stay for the lights."
+        }
+      ]
+    },
+    {
+      "name": "Menu",
+      "questions": [
+        {
+          "key": "menu",
+          "label": "One dish per line",
+          "type": "list",
+          "max": 800,
+          "sample": "Tomatoes, peaches and burrata\nHand-cut tagliatelle\nLemon and olive oil cake"
+        }
+      ]
+    },
+    {
+      "name": "Plan",
+      "questions": [
+        {
+          "key": "plan",
+          "label": "One per line, with a time if you like",
+          "type": "list",
+          "max": 800,
+          "sample": "18:30 Drinks on the terrace\n19:30 Dinner at the long table\n21:00 Music, and dancing if it is warm"
+        }
+      ]
+    },
+    {
+      "name": "Good to know",
+      "questions": [
+        {
+          "key": "know",
+          "label": "One per line",
+          "type": "list",
+          "max": 800,
+          "sample": "Bring a jacket. It gets windy after dark.\nTake the lift to floor 9, then the stairs.\nAllergic to something? Tell us when you reply."
+        }
+      ]
+    },
+    { "name": "Photo", "questions": [ { "key": "photo", "label": "Photo", "type": "photo" } ] }
+  ]
+}

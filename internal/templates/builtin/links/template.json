@@ -1,0 +1,55 @@
+{
+  "name": "Links",
+  "about": "One page for all your places",
+  "kind": "work",
+  "uses": [],
+  "styles": [ [ "blocks", "Blocks" ], [ "stars", "Stars" ] ],
+  "groups": [
+    {
+      "name": "The basics",
+      "open": true,
+      "questions": [
+        {
+          "key": "name",
+          "label": "Name",
+          "type": "text",
+          "max": 60,
+          "required": true,
+          "sample": "Teo Lindqvist"
+        },
+        {
+          "key": "line",
+          "label": "One line about you",
+          "type": "text",
+          "max": 120,
+          "sample": "Field recordings and long walks"
+        },
+        { "key": "photo", "label": "Photo", "type": "photo", "sample": "samples/walker.svg" }
+      ]
+    },
+    {
+      "name": "Links",
+      "open": true,
+      "questions": [
+        {
+          "key": "links",
+          "type": "rows",
+          "item": "Link",
+          "max": 30,
+          "required": true,
+          "cols": [
+            { "key": "label", "label": "Name", "type": "text", "need": true },
+            { "key": "url", "label": "Address or email", "type": "url", "need": true }
+          ],
+          "sample": [
+            { "label": "Latest album", "url": "music.example.com/low-tide" },
+            { "label": "Walks this spring", "url": "walks.example.com" },
+            { "label": "Newsletter", "url": "news.example.com" },
+            { "label": "Videos", "url": "video.example.com/teo" },
+            { "label": "Say hello", "url": "teo@example.com" }
+          ]
+        }
+      ]
+    }
+  ]
+}

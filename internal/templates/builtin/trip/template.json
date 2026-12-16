@@ -1,0 +1,99 @@
+{
+  "name": "Trip",
+  "about": "Days, packing and where to meet",
+  "kind": "personal",
+  "uses": [ "count" ],
+  "styles": [ [ "lake", "Lake" ], [ "postcard", "Postcard" ] ],
+  "groups": [
+    {
+      "name": "The basics",
+      "open": true,
+      "questions": [
+        {
+          "key": "title",
+          "label": "Name of the trip",
+          "type": "text",
+          "max": 60,
+          "required": true,
+          "sample": "Into the pines"
+        },
+        { "key": "place", "label": "Where to?", "type": "text", "max": 60, "sample": "Cedar Lake" },
+        {
+          "key": "start",
+          "label": "First day",
+          "type": "date",
+          "half": true,
+          "required": true,
+          "sample": "2027-05-14"
+        },
+        { "key": "finish", "label": "Last day", "type": "date", "half": true, "sample": "2027-05-16" },
+        {
+          "key": "intro",
+          "label": "A few words",
+          "type": "long",
+          "max": 400,
+          "sample": "Three days without email. Bring a book you have been meaning to read."
+        }
+      ]
+    },
+    {
+      "name": "Days",
+      "open": true,
+      "questions": [
+        {
+          "key": "days",
+          "type": "rows",
+          "item": "Day",
+          "max": 14,
+          "dates": "start",
+          "cols": [
+            { "key": "plan", "label": "One per line, with a time if you like", "type": "list", "need": true }
+          ],
+          "sample": [
+            { "plan": "16:00 Meet at the pier\n17:00 Get the cabin keys\n19:00 Soup by the fire" },
+            { "plan": "08:00 Coffee on the deck\n09:30 Walk the ridge trail\n15:00 Canoes at the boathouse" },
+            { "plan": "08:30 Pancakes\n10:00 Pack up the cabin\n11:30 Ferry home" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Where",
+      "questions": [
+        {
+          "key": "meet",
+          "label": "Where do you meet?",
+          "type": "place",
+          "max": 120,
+          "sample": "South Pier, Cedar Lake"
+        },
+        {
+          "key": "stay",
+          "label": "Where do you stay?",
+          "type": "place",
+          "max": 120,
+          "sample": "Pine Cabin 4, Lakeside Road"
+        }
+      ]
+    },
+    {
+      "name": "Packing list",
+      "questions": [
+        {
+          "key": "pack",
+          "label": "One thing per line",
+          "type": "list",
+          "max": 1200,
+          "sample": "Rain jacket\nWarm socks\nTorch\nWater bottle\nSwimming things"
+        }
+      ]
+    },
+    {
+      "name": "Someone to call",
+      "questions": [
+        { "key": "who", "label": "Name", "type": "text", "max": 40, "sample": "Noor" },
+        { "key": "phone", "label": "Phone number", "type": "phone", "max": 40, "sample": "+1 555 010 0187" }
+      ]
+    }
+  ]
+}

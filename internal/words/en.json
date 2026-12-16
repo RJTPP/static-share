@@ -88,6 +88,7 @@
   },
   "nav": {
     "sites": "Sites",
+    "templates": "Templates",
     "settings": "Settings"
   },
   "sites": {
@@ -166,7 +167,9 @@
     "live": "New files are live",
     "download": "Download ZIP",
     "tooLate": "It is too late to undo this.",
-    "undone": "Back to the version before"
+    "undone": "Back to the version before",
+    "made": "Made with a template",
+    "madeText": "Uploading files here replaces it."
   },
   "new": {
     "title": "New site",
@@ -187,7 +190,9 @@
     "queued": "Creates when the upload finishes",
     "uploadTitle": "Upload a site",
     "uploadHint": "A ZIP or an HTML file",
-    "codeHint": "From an AI, or your own"
+    "codeHint": "From an AI, or your own",
+    "template": "Use a template",
+    "templateHint": "Just fill in a few details"
   },
   "upload": {
     "busy": "Uploading, {n}%",
@@ -467,5 +472,44 @@
     "title": "My page",
     "heading": "Hello there",
     "text": "Paste your own code over this, or change it."
+  },
+  "templates": {
+    "title": "Templates",
+    "kind": "Kind",
+    "all": "All",
+    "personal": "Personal",
+    "work": "Work"
+  },
+  "fill": {
+    "edit": "Edit answers",
+    "step": "Step 1 of 2",
+    "kept": "Step 1 of 2, draft saved",
+    "startOver": "Start over",
+    "fresh": "Back to the example",
+    "design": "Design",
+    "example": "Example",
+    "add": "Add",
+    "addOne": "Add a {what}",
+    "addMany": "Add {what}s",
+    "up": "Move {what} {n} up",
+    "down": "Move {what} {n} down",
+    "remove": "Remove {what} {n}",
+    "removed": "Removed",
+    "choose": "Choose a photo",
+    "change": "Change",
+    "removePhoto": "Remove",
+    "badPhoto": {
+      "one": "This file can’t be used as a photo.",
+      "other": "{n} files can’t be used as photos."
+    },
+    "tooMany": "There is room for {n} at most.",
+    "needed": "This is required.",
+    "needOne": "Add at least one {what} of your own.",
+    "tooLong": "These answers are too long to keep.",
+    "calendar": "Adds it to the guest’s calendar",
+    "message": "Opens a message: “{text}”",
+    "calls": "Calls {to}",
+    "writes": "Writes to {to}",
+    "opens": "Opens {to}"
   }
 }

@@ -13,6 +13,8 @@ import { sitePage } from "./pages/site.js";
 import { filesPage } from "./pages/files.js";
 import { checkPage, livePage, uploadPage, waysPage } from "./pages/upload.js";
 import { codePage, editPage } from "./pages/editor.js";
+import { templatesPage } from "./pages/templates.js";
+import { answersPage, fillPage } from "./pages/fill.js";
 import { settingsPage } from "./pages/settings.js";
 import { leaving, route } from "./route.js";
 
@@ -27,6 +29,9 @@ const pages = [
   [/^\/new$/, waysPage],
   [/^\/new\/upload$/, uploadPage],
   [/^\/new\/code$/, codePage],
+  [/^\/new\/template\/([0-9a-z]+)$/, fillPage],
+  [/^\/sites\/([0-9a-f]{16})\/answers$/, answersPage],
+  [/^\/templates$/, templatesPage],
   [/^\/check\/([0-9a-f]{16})$/, checkPage],
   [/^\/settings$/, settingsPage],
 ];

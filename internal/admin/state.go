@@ -30,6 +30,8 @@ type siteJSON struct {
 	Updated time.Time `json:"updated"`
 	Version string    `json:"version"` // changes with the files
 	Preview string    `json:"preview"` // where the owner sees it without its gate
+	// Made from a template, so its answers can be changed but not its files.
+	Template bool `json:"template"`
 }
 
 type gateJSON struct {
@@ -41,7 +43,7 @@ type gateJSON struct {
 func (h *Handler) siteJSON(c *store.Site) siteJSON {
 	v := siteJSON{
 		ID: c.ID, Name: c.Name, Link: h.link(c), Token: c.Token, Alias: c.Alias, Live: c.Enabled,
-		Icon: h.iconJSON(c.ID), Updated: c.UpdatedAt, Version: c.Version, Preview: h.previewURL(c.ID, false),
+		Icon: h.iconJSON(c.ID), Updated: c.UpdatedAt, Version: c.Version, Preview: h.previewURL(c.ID, false), Template: h.made.has(c),
 	}
 	if c.Gate != nil {
 		v.Gate = &gateJSON{Kind: "password", From: c.Gate.From}

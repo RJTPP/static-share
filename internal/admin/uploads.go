@@ -193,8 +193,10 @@ func (u *uploads) waiting() []*upload {
 
 func (u *uploads) remove(id string) {
 	err := u.root.RemoveAll(path.Join(draftsDir, id))
-	if info := u.root.Remove(infoFile(id)); !errors.Is(info, fs.ErrNotExist) {
-		err = errors.Join(err, info)
+	for _, name := range []string{infoFile(id), draftMade(id)} {
+		if gone := u.root.Remove(name); !errors.Is(gone, fs.ErrNotExist) {
+			err = errors.Join(err, gone)
+		}
 	}
 	if err != nil {
 		slog.Error("could not remove an upload", "error", err)
@@ -239,7 +241,7 @@ func (u *uploads) clearOne(e fs.DirEntry, starting bool) {
 func (u *uploads) forget() error {
 	known, err := fs.ReadDir(u.root.FS(), uploadsDir)
 	for _, e := range known {
-		id := strings.TrimSuffix(e.Name(), ".json")
+		id, _, _ := strings.Cut(e.Name(), ".")
 		if _, statErr := u.root.Stat(path.Join(draftsDir, id)); errors.Is(statErr, fs.ErrNotExist) {
 			err = errors.Join(err, u.root.Remove(path.Join(uploadsDir, e.Name())))
 		}

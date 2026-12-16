@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{name}}</title>
+    <meta property="og:title" content="{{name}}">
+    <meta property="og:description" content="{{line}}">
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body class="{{style}}">
+    <main>
+      <header data-len="{{name.length}}">{{#photo}}<img src="{{photo}}" alt="">{{/photo}}<h1>{{name}}</h1>
+        {{#line}}
+          <p>{{line}}</p>
+        {{/line}}
+      </header>
+      {{#links}}
+        <ul>
+          {{#links.items}}
+            <li><a href="{{url.href}}" target="_blank" rel="noopener"><b>{{label}}</b><span>{{url.host}}</span></a></li>
+          {{/links.items}}
+        </ul>
+      {{/links}}
+    </main>
+  </body>
+</html>

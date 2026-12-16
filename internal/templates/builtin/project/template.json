@@ -1,0 +1,105 @@
+{
+  "name": "Project page",
+  "about": "Show one thing you built",
+  "kind": "work",
+  "uses": [ "viewer" ],
+  "styles": [ [ "launch", "Launch" ], [ "notebook", "Notebook" ] ],
+  "groups": [
+    {
+      "name": "The basics",
+      "open": true,
+      "questions": [
+        {
+          "key": "title",
+          "label": "Name",
+          "type": "text",
+          "max": 60,
+          "required": true,
+          "sample": "Tide Clock"
+        },
+        {
+          "key": "line",
+          "label": "In one sentence",
+          "type": "text",
+          "max": 140,
+          "required": true,
+          "sample": "A wall clock that shows the sea instead of the time."
+        },
+        {
+          "key": "url",
+          "label": "Where can people try it?",
+          "type": "url",
+          "max": 300,
+          "sample": "tide.example.com"
+        },
+        {
+          "key": "button",
+          "label": "Button text",
+          "type": "text",
+          "max": 24,
+          "sample": "Try it",
+          "if": "url"
+        }
+      ]
+    },
+    {
+      "name": "Pictures",
+      "open": true,
+      "questions": [
+        {
+          "key": "photos",
+          "type": "rows",
+          "item": "Picture",
+          "photos": true,
+          "max": 12,
+          "cols": [
+            { "key": "src", "type": "photo", "need": true },
+            { "key": "caption", "label": "Caption", "type": "text" }
+          ],
+          "sample": [
+            { "src": "samples/clock.svg", "caption": "On the kitchen wall" },
+            { "src": "samples/phone.svg", "caption": "Setting your beach" },
+            { "src": "samples/workshop.svg", "caption": "The first sketch" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The story",
+      "questions": [
+        {
+          "key": "story",
+          "label": "Why did you make it?",
+          "type": "long",
+          "max": 2000,
+          "sample": "I wanted to know when to go swimming without looking at my phone.\n\nIt took three prototypes and one flooded kitchen. The water line is a strip of blue film on a very slow motor."
+        }
+      ]
+    },
+    {
+      "name": "What it does",
+      "questions": [
+        {
+          "key": "features",
+          "label": "One per line",
+          "type": "list",
+          "max": 800,
+          "sample": "Follows the tide at any beach\nRuns a year on two batteries\nMakes no sound at all"
+        }
+      ]
+    },
+    {
+      "name": "Who made it",
+      "questions": [
+        { "key": "by", "label": "Made by", "type": "text", "max": 80, "sample": "Ines Duarte" },
+        {
+          "key": "code",
+          "label": "Source code or more",
+          "type": "url",
+          "max": 300,
+          "sample": "git.example.com/tide-clock"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{title}}</title>
+    <meta property="og:title" content="{{title}}">
+    <meta property="og:description" content="{{span}}{{#place}}, {{place}}{{/place}}">
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body class="{{style}}">
+    <main>
+      <header class="hero" data-len="{{title.length}}">
+        {{#style.lake}}
+          <svg class="art" viewBox="0 0 1600 760" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path fill="#ffd9a8" d="M0 0h1600v760H0z"/><circle cx="905" cy="430" r="104" fill="#ff8d63"/><path fill="#d994a8" d="M0 420l170-110 150 96 210-170 180 170 120-70 190 140 180-190 190 130 210-120v464H0z"/><path fill="#8577bd" d="M0 480q160-110 330-40l170-90 210 120 200-30 210-100 190 90 290-110v440H0z"/><path fill="#8db4ea" d="M0 540h1600v220H0z"/><path fill="#ffd9a8" d="M800 552h210l-50 10h90l-150 12h110l-170 14h120l-160 16h60l-90-14h70l-100-14h80l-90-12h110z"/><g fill="#2b3568"><path d="M0 459l26 53h-10l22 47h-11l24 47H-53l24 -47h-11l22 -47h-10zM47 415l35 70h-13l29 62h-14l32 62H-23l32 -62h-14l29 -62h-13zM77 425l33 67h-12l28 59h-13l31 59H10l31 -59h-13l28 -59h-12zM107 483l23 47h-8l20 42h-9l22 42H60l22 -42h-9l20 -42h-8zM137 446l30 61h-11l25 54h-12l28 54H76l28 -54h-12l25 -54h-11zM184 456l29 58h-10l24 52h-12l27 52H126l27 -52h-12l24 -52h-10zM214 506l20 41h-7l17 36h-8l19 36H173l19 -36h-8l17 -36h-7zM244 478l26 52h-9l22 46h-10l24 46H192l24 -46h-10l22 -46h-9zM274 486l25 49h-9l21 44h-10l23 44H225l23 -44h-10l21 -44h-9zM321 530l17 34h-6l14 31h-7l16 31H287l16 -31h-7l14 -31h-6zM351 509l21 43h-8l18 38h-9l20 38H308l20 -38h-9l18 -38h-8zM381 517l20 41h-7l17 36h-8l19 36H340l19 -36h-8l17 -36h-7zM411 555l14 28h-5l12 25h-6l13 25H383l13 -25h-6l12 -25h-5zM458 540l17 34h-6l14 30h-7l16 30H424l16 -30h-7l14 -30h-6zM488 548l16 32h-6l13 28h-6l15 28H456l15 -28h-6l13 -28h-6zM518 579l11 22h-4l9 19h-4l10 19H496l10 -19h-4l9 -19h-4zM548 571l13 25h-5l11 22h-5l12 22H523l12 -22h-5l11 -22h-5zM1600 459l26 53h-10l22 47h-11l24 47H1547l24 -47h-11l22 -47h-10zM1553 415l35 70h-13l29 62h-14l32 62H1483l32 -62h-14l29 -62h-13zM1523 425l33 67h-12l28 59h-13l31 59H1456l31 -59h-13l28 -59h-12zM1493 483l23 47h-8l20 42h-9l22 42H1446l22 -42h-9l20 -42h-8zM1463 446l30 61h-11l25 54h-12l28 54H1402l28 -54h-12l25 -54h-11zM1416 456l29 58h-10l24 52h-12l27 52H1358l27 -52h-12l24 -52h-10zM1386 506l20 41h-7l17 36h-8l19 36H1345l19 -36h-8l17 -36h-7zM1356 478l26 52h-9l22 46h-10l24 46H1304l24 -46h-10l22 -46h-9zM1326 486l25 49h-9l21 44h-10l23 44H1277l23 -44h-10l21 -44h-9zM1279 530l17 34h-6l14 31h-7l16 31H1245l16 -31h-7l14 -31h-6zM1249 509l21 43h-8l18 38h-9l20 38H1206l20 -38h-9l18 -38h-8zM1219 517l20 41h-7l17 36h-8l19 36H1178l19 -36h-8l17 -36h-7zM1189 555l14 28h-5l12 25h-6l13 25H1161l13 -25h-6l12 -25h-5zM1142 540l17 34h-6l14 30h-7l16 30H1108l16 -30h-7l14 -30h-6zM1112 548l16 32h-6l13 28h-6l15 28H1080l15 -28h-6l13 -28h-6zM1082 579l11 22h-4l9 19h-4l10 19H1060l10 -19h-4l9 -19h-4zM1052 571l13 25h-5l11 22h-5l12 22H1027l12 -22h-5l11 -22h-5z"/></g><path fill="#2b3568" d="M0 560q240 20 420 70t330 34q-160 36-300 40 260 10 420 56H0zM1600 560q-210 20-360 64t-300 40q150 30 270 34-200 14-330 62h720z"/><path fill="#1f2750" d="M0 742q400-34 800-6t800-4v28H0zM506 512l41 83h-15l35 74h-17l38 74H423l38 -74h-17l35 -74h-15zM556 578l31 61h-11l26 54h-12l28 54H495l28 -54h-12l26 -54h-11zM604 630l22 43h-8l18 38h-9l20 38H561l20 -38h-9l18 -38h-8zM648 668l15 30h-5l13 27h-6l14 27H618l14 -27h-6l13 -27h-5zM1090 492l45 90h-16l38 80h-18l41 80H1000l41 -80h-18l38 -80h-16zM1046 568l32 65h-12l27 58h-13l30 58H981l30 -58h-13l27 -58h-12zM1000 640l20 40h-7l17 35h-8l18 35H960l18 -35h-8l17 -35h-7zM440 586l29 58h-10l24 51h-12l26 51H382l26 -51h-12l24 -51h-10zM1160 576l31 61h-11l26 54h-12l28 54H1099l28 -54h-12l26 -54h-11zM1230 638l20 40h-7l17 35h-8l18 35H1190l18 -35h-8l17 -35h-7zM370 648l18 36h-6l15 32h-7l17 32H334l17 -32h-7l15 -32h-6z"/><g transform="translate(-400 88)"><path fill="#ffcf5c" d="M1228 640l66-106 66 106z"/><path fill="#f08a4b" d="M1294 534l66 106h-40z"/><path fill="#1f2750" d="M1282 640l12-46 12 46z"/></g></svg>
+        {{/style.lake}}
+        <div class="words">
+          {{#place}}
+            <p class="place">{{place}}</p>
+          {{/place}}
+          <h1>{{title}}</h1>
+          <p class="span">{{span}}</p>
+          <p class="count" data-date="{{start}}" hidden></p>
+        </div>
+        {{#style.postcard}}
+          <div class="stamp" aria-hidden="true">
+            <svg viewBox="0 0 120 150"><path fill="#cfe3fb" d="M0 0h120v150H0z"/><circle cx="84" cy="44" r="17" fill="#ffcf5c"/><path fill="#e8503a" d="M0 110l34-46 24 26 22-34 40 54v40H0z"/><path fill="#2446a8" d="M0 116q30-14 60 0t60 0v34H0z"/></svg>
+          </div>
+          <svg class="mark" viewBox="0 0 220 110" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3"><circle cx="55" cy="55" r="50"/><circle cx="55" cy="55" r="37"/><path d="M112 26q14-9 27 0t27 0 27 0 27 0M112 46q14-9 27 0t27 0 27 0 27 0M112 66q14-9 27 0t27 0 27 0 27 0M112 86q14-9 27 0t27 0 27 0 27 0"/></g><text x="55" y="52" text-anchor="middle" font-size="24" font-weight="800" fill="currentColor">{{start.day}}</text><text x="55" y="72" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">{{start.month}}</text></svg>
+        {{/style.postcard}}
+      </header>
+      <div class="rest">
+        {{#intro}}
+          <p class="intro">{{intro.lines}}</p>
+        {{/intro}}
+        {{#days}}
+          <section class="days">
+            <div class="tabs" role="tablist" aria-label="Days" hidden>{{#days.items}}<button role="tab" id="tab-{{n}}" aria-controls="day-{{n}}" data-date="{{date}}"><b>Day {{n}}</b><span>{{date.wd}} {{date.day}}</span></button>{{/days.items}}</div>
+            {{#days.items}}
+              <article class="day" id="day-{{n}}" aria-labelledby="tab-{{n}}">
+                <h2>Day {{n}} <span>{{date.full}}</span></h2>
+                <ol>
+                  {{#plan.items}}
+                    <li>{{#time}}<time>{{time}}</time>{{/time}}<span>{{text}}</span></li>
+                  {{/plan.items}}
+                </ol>
+              </article>
+            {{/days.items}}
+          </section>
+        {{/days}}
+        <div class="side">
+          {{#meet}}
+            <section class="spot">
+              <h2>Meet</h2>
+              <p>{{meet}}</p><a class="btn" href="https://www.google.com/maps/search/?api=1&amp;query={{meet.url}}" target="_blank" rel="noopener">Map</a></section>
+          {{/meet}}
+          {{#stay}}
+            <section class="spot">
+              <h2>Stay</h2>
+              <p>{{stay}}</p><a class="btn" href="https://www.google.com/maps/search/?api=1&amp;query={{stay.url}}" target="_blank" rel="noopener">Map</a></section>
+          {{/stay}}
+          {{#phone}}
+            <section class="spot">
+              <h2>Lost or late?</h2>
+              <p>{{phone}}</p><a class="btn" href="{{phone.href}}">Call{{#who}} {{who}}{{/who}}</a></section>
+          {{/phone}}
+        </div>
+        {{#pack}}
+          <section class="pack">
+            <h2>Pack</h2>
+            <ul>
+              {{#pack.items}}
+                <li><label><input type="checkbox"><span>{{line}}</span></label></li>
+              {{/pack.items}}
+            </ul>
+          </section>
+        {{/pack}}
+      </div>
+    </main>
+    <script src="page.js"></script>
+  </body>
+</html>

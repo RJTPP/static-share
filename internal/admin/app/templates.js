@@ -1,0 +1,123 @@
+// The templates, and the small frames that show them with answers.
+
+import { $$, h } from "./html.js";
+import { call } from "./api.js";
+import { fit } from "./preview.js";
+import { questionsOf, render } from "./render.js";
+import { t } from "./words.js";
+import { toast } from "./ui.js";
+
+const here = (name) => new URL(name, import.meta.url).href;
+
+export let shared = {};
+export let templates = [];
+let loading = null;
+
+// loadTemplates asks the server once, and again when the list has changed.
+export function loadTemplates(again = false) {
+  if (again) loading = null;
+  loading ??= call("GET", "templates").then((answer) => { ({ shared, templates } = answer); }, (problem) => {
+    loading = null;
+    throw problem;
+  });
+  return loading;
+}
+export const template = (id) => templates.find((one) => one.id === id);
+
+// The answers that the app shows as an example.
+export const examples = (one) => structuredClone(Object.fromEntries(questionsOf(one).map((q) => [q.key, q.sample ?? (q.type === "rows" ? [] : "")])));
+
+// Example pictures are drawings. They are named samples/... and are never published.
+export const isExample = (path) => typeof path === "string" && path.startsWith("samples/");
+const drawings = new Map();
+export function example(path) {
+  if (!drawings.has(path)) drawings.set(path, fetch(here(path)).then((r) => r.blob()).then((blob) => new Blob([blob], { type: "image/svg+xml" })));
+  return drawings.get(path);
+}
+
+// Everything that a template needs besides its answers.
+export const styleOf = (one) => [shared.base, ...one.uses.map((name) => shared[name])].map((part) => part?.css || "").concat(one.css).join("\n");
+export const scriptOf = (one) => one.uses.map((name) => shared[name]?.js || "").concat(one.js).filter(Boolean).join("\n");
+
+let font = null;
+const inlineFont = () => {
+  font ??= fetch("/_static-share/font.woff2").then((r) => r.blob()).then((blob) => new Promise((done) => {
+    const reader = new FileReader();
+    reader.onload = () => done(reader.result);
+    reader.readAsDataURL(blob);
+  }));
+  return font;
+};
+
+/* the frames */
+
+// canvas shows a template. what returns { template, answers, style, pictures }, and is asked again
+// each time repaint is called. Pictures are a Map from a name to its Blob.
+const shown = new Map();
+let count = 0;
+export function canvas(what, { width = 1280, name = "", live = false } = {}) {
+  const key = String(++count);
+  shown.set(key, what);
+  return h`<div class="canvas fr ${name}" data-canvas="${key}" data-width="${width}" ${live && "data-live"}></div>`;
+}
+
+const ready = new WeakMap(); // a frame that has loaded, and the pictures it has
+
+async function paint(frame) {
+  const what = shown.get(frame.parentNode?.dataset.canvas);
+  if (!what || !ready.has(frame)) return;
+  const { template: one, answers, style, pictures = new Map() } = what();
+  const page = render(one.page, one, answers, style);
+  const css = styleOf(one).replace(/url\(["']?font\.woff2["']?\)/g, `url(${await inlineFont()})`);
+  const known = ready.get(frame);
+  const send = [];
+  for (const [, path] of page.matchAll(/<img[^>]*\bsrc="([^"]+)"/g)) {
+    if (known.has(path)) continue;
+    const blob = isExample(path) ? await example(path) : pictures.get(path);
+    if (!blob) continue;
+    known.add(path);
+    send.push([path, blob]);
+  }
+  frame.contentWindow?.postMessage({ id: one.id, page, css, js: scriptOf(one), pictures: send }, "*");
+}
+
+export function repaint(within = document) {
+  for (const frame of $$("[data-canvas] iframe", within)) paint(frame);
+}
+
+new MutationObserver(() => {
+  for (const place of $$("[data-canvas]:empty")) {
+    const frame = document.createElement("iframe");
+    frame.setAttribute("sandbox", "allow-scripts");
+    frame.title = "live" in place.dataset ? t("edit.preview") : "";
+    if (!frame.title) frame.tabIndex = -1;
+    frame.src = "/frame";
+    place.append(frame);
+    fit.observe(place);
+  }
+  // What is not on the page any more can be forgotten.
+  for (const key of shown.keys()) if (Number(key) < count - 60 && !document.querySelector(`[data-canvas="${key}"]`)) shown.delete(key);
+}).observe(document.body, { childList: true, subtree: true });
+
+addEventListener("message", (e) => {
+  const frame = $$("[data-canvas] iframe").find((f) => f.contentWindow === e.source);
+  if (!frame || !e.data) return;
+  if (e.data.frame === "ready") {
+    ready.set(frame, new Set());
+    paint(frame).then(() => setTimeout(() => frame.classList.add("on"), 40));
+  } else if (typeof e.data.link === "string") {
+    toast(whatItDoes(e.data.link));
+  }
+});
+
+// A preview sends no messages and opens no pages. It says what would happen instead.
+function whatItDoes(link) {
+  const text = /[?&](?:body|text)=([^&]*)/.exec(link);
+  if (/\.ics$/.test(link)) return t("fill.calendar");
+  if (text) {
+    try { return t("fill.message", { text: decodeURIComponent(text[1]) }); } catch {}
+  }
+  if (link.startsWith("tel:")) return t("fill.calls", { to: link.slice(4) });
+  if (link.startsWith("mailto:")) return t("fill.writes", { to: link.slice(7) });
+  return t("fill.opens", { to: link });
+}

@@ -1,0 +1,50 @@
+{
+  "name": "Photo album",
+  "about": "A trip, a year, a day worth keeping",
+  "kind": "personal",
+  "uses": [ "viewer" ],
+  "styles": [ [ "journal", "Journal" ], [ "slides", "Slides" ] ],
+  "groups": [
+    {
+      "name": "The basics",
+      "open": true,
+      "questions": [
+        { "key": "title", "label": "Title", "type": "text", "max": 60, "required": true, "sample": "Riviera" },
+        { "key": "place", "label": "Where", "type": "text", "max": 60, "half": true, "sample": "Liguria" },
+        { "key": "when", "label": "When", "type": "text", "max": 40, "half": true, "sample": "July 2026" },
+        {
+          "key": "intro",
+          "label": "A few words",
+          "type": "long",
+          "max": 600,
+          "sample": "Four days along the coast, with salt in our hair and nowhere to be."
+        }
+      ]
+    },
+    {
+      "name": "Photos",
+      "open": true,
+      "questions": [
+        {
+          "key": "photos",
+          "type": "rows",
+          "item": "Photo",
+          "photos": true,
+          "max": 60,
+          "required": true,
+          "cols": [
+            { "key": "src", "type": "photo", "need": true },
+            { "key": "caption", "label": "Caption", "type": "text" }
+          ],
+          "sample": [
+            { "src": "samples/coast.svg", "caption": "The first glimpse" },
+            { "src": "samples/umbrellas.svg", "caption": "Before the crowds" },
+            { "src": "samples/lemons.svg", "caption": "From the market" },
+            { "src": "samples/boat.svg", "caption": "A quiet crossing" },
+            { "src": "samples/lanterns.svg", "caption": "The last night" }
+          ]
+        }
+      ]
+    }
+  ]
+}

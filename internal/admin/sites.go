@@ -168,6 +168,7 @@ func (h *Handler) publish(up *upload) (*store.Site, error) {
 		if err != nil {
 			return nil, err
 		}
+		h.made.take(up.ID, site)
 		h.uploads.remove(up.ID)
 		h.icons.find(up.SiteID)
 		return site, nil
@@ -176,6 +177,7 @@ func (h *Handler) publish(up *upload) (*store.Site, error) {
 	if err != nil {
 		return nil, err
 	}
+	h.made.take(up.ID, site)
 	h.uploads.remove(up.ID)
 	h.icons.find(site.ID)
 	if up.Alias != "" {
@@ -473,6 +475,7 @@ func (h *Handler) deleteSite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.icons.remove(r.PathValue("id"))
+	h.made.remove(r.PathValue("id"))
 	if err := h.groups.forget(r.PathValue("id")); err != nil {
 		slog.Error("could not take a site out of its group", "error", web.Cause(err))
 	}

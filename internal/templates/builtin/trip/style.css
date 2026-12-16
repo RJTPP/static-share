@@ -1,0 +1,183 @@
+.hero { position: relative; overflow: hidden; isolation: isolate; }
+.art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+.tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.tabs button {
+  flex: 1 0 auto;
+  min-width: 86px;
+  padding: 10px 14px;
+  text-align: center;
+  line-height: 1.3;
+  border-radius: 16px;
+}
+.tabs span { display: block; font-size: 15px; opacity: .85; }
+.tabbed h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.day li { display: grid; grid-template-columns: 70px 1fr; gap: 12px; }
+.day li>span:only-child { grid-column: 1/-1; }
+.day time { font-weight: 800; }
+.day h2 span { font-weight: 500; opacity: .8; }
+.pack label { display: flex; gap: 14px; align-items: center; min-height: 52px; cursor: pointer; }
+.pack input {
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border: 2.5px solid currentColor;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  margin: 0;
+}
+.pack input::after {
+  content: "";
+  width: 13px;
+  height: 7px;
+  border: solid;
+  border-width: 0 0 3px 3px;
+  transform: translateY(-2px) rotate(-45deg) scale(0);
+  transition: transform .25s cubic-bezier(.3,1.6,.5,1);
+}
+.pack input:checked::after { transform: translateY(-2px) rotate(-45deg); }
+.pack input:checked+span { text-decoration: line-through; opacity: .7; }
+
+/* Lake */
+.lake { --bg: #fff3e2; --ink: #2b3568; }
+.lake .hero { min-height: min(84svh,640px); padding: 64px 24px; text-align: center; }
+.lake .words { display: grid; gap: 10px; justify-items: center; }
+.lake .place { font-weight: 700; }
+.lake h1 { font: 500 clamp(48px,14vw,104px)/.98 var(--serif); letter-spacing: -.035em; }
+.lake [data-len~=mid] h1 { font-size: clamp(40px,11vw,80px); }
+.lake [data-len~=long] h1 { font-size: clamp(32px,8.5vw,58px); }
+.lake .span { font: 500 22px/1.3 var(--serif); }
+.lake .count {
+  background: #2b3568;
+  color: #fff3e2;
+  border-radius: 99px;
+  padding: 4px 16px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.lake .rest, .postcard .rest { grid-template-columns: minmax(0,1fr); }
+.lake .rest { max-width: 1000px; margin: auto; padding: 36px 24px 64px; display: grid; gap: 40px; }
+.lake .intro { font: 500 25px/1.4 var(--serif); text-align: center; max-width: 24em; margin: auto; }
+.lake h2 { font: 500 30px/1.1 var(--serif); letter-spacing: -.02em; margin-bottom: 10px; }
+.lake .tabs { margin-bottom: 10px; }
+.lake .tabs button { background: #fbe0bf; }
+.lake .tabs [aria-selected=true] { background: #2b3568; color: #fff3e2; }
+.lake .day li { padding: 16px 0; border-bottom: 2px solid #f3d5af; font-size: 18px; }
+.lake .day time { color: #b4431f; }
+.lake .day+.day { margin-top: 28px; }
+.lake .side { display: grid; gap: 12px; }
+.lake .spot {
+  background: #d9e6fa;
+  border-radius: 24px;
+  padding: 20px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 14px;
+  align-items: center;
+}
+.lake .spot h2 { font: 700 17px/1.4 Jakarta,system-ui,sans-serif; letter-spacing: 0; margin: 0; }
+.lake .spot .btn {
+  grid-area: 1/2/3/3;
+  max-width: 150px;
+  background: #2b3568;
+  color: #fff;
+  min-height: 48px;
+}
+.lake .pack { background: #8577bd26; border-radius: 28px; padding: 26px 24px 14px; }
+
+/* Postcard */
+.postcard { --bg: #c9dcf7; --ink: #213c8f; }
+.postcard main { max-width: 1060px; margin: auto; padding: 20px 14px 56px; }
+.postcard .hero, .postcard .rest { background: #fffdf8; }
+.postcard .hero {
+  border: 12px solid;
+  border-image: repeating-linear-gradient(-45deg,#e8503a 0 16px,#fffdf8 16px 32px,#2f55c0 32px 48px,#fffdf8 48px 64px) 12;
+  padding: 22px 18px 26px;
+  min-height: 420px;
+  display: grid;
+  align-content: end;
+}
+.postcard .stamp {
+  position: absolute;
+  right: 18px;
+  top: 18px;
+  width: 98px;
+  padding: 8px;
+  background: radial-gradient(circle,#0000 3.5px,#fff 4px) -6px -6px/12px 12px,linear-gradient(#fff 0 0) center/calc(100% - 12px) calc(100% - 12px) no-repeat;
+  filter: drop-shadow(0 2px 5px #213c8f40);
+  rotate: 3deg;
+}
+.postcard .mark {
+  position: absolute;
+  right: 78px;
+  top: 64px;
+  width: 190px;
+  color: #213c8f;
+  opacity: .75;
+  rotate: -9deg;
+}
+.postcard .words { display: grid; gap: 8px; }
+.postcard .place { font-weight: 800; color: #c23a25; }
+.postcard h1 {
+  font-size: clamp(46px,14vw,104px);
+  line-height: .92;
+  font-weight: 800;
+  letter-spacing: -.055em;
+}
+.postcard [data-len~=mid] h1 { font-size: clamp(38px,11vw,80px); }
+.postcard [data-len~=long] h1 { font-size: clamp(30px,8.5vw,56px); line-height: 1; }
+.postcard .span { font-size: 20px; font-weight: 700; }
+.postcard .count { font-weight: 600; }
+.postcard .rest {
+  margin-top: 16px;
+  padding: 28px 22px 32px;
+  display: grid;
+  gap: 34px;
+  border-radius: 4px;
+}
+.postcard .intro { font-size: 22px; line-height: 1.4; font-weight: 600; }
+.postcard h2 {
+  font-size: 26px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -.03em;
+  margin-bottom: 8px;
+}
+.postcard .tabs { border-bottom: 3px solid #213c8f; margin-bottom: 4px; }
+.postcard .tabs button { border-radius: 14px 14px 0 0; }
+.postcard .tabs [aria-selected=true] { background: #213c8f; color: #fffdf8; }
+.postcard .day li { padding: 15px 0; border-bottom: 2px solid #c9dcf7; }
+.postcard .day time { color: #c23a25; }
+.postcard .day+.day { margin-top: 26px; }
+.postcard .side { display: grid; gap: 18px; }
+.postcard .spot { border-left: 5px solid #e8503a; padding-left: 16px; }
+.postcard .spot h2 { font-size: 18px; letter-spacing: 0; margin: 0; }
+.postcard .spot .btn {
+  margin-top: 10px;
+  background: #213c8f;
+  color: #fff;
+  justify-self: start;
+  display: inline-grid;
+  min-width: 130px;
+}
+.postcard .pack li+li { border-top: 2px solid #c9dcf7; }
+@media (min-width: 820px) {
+  .lake .hero { min-height: 76vh; padding-top: 84px; }
+  .lake .rest,
+  .postcard .rest {
+    grid-template-columns: minmax(0,1.5fr) minmax(0,1fr);
+    gap: 48px;
+    align-items: start;
+  }
+  .lake .intro { grid-column: 1/-1; font-size: 32px; }
+  .lake .days, .postcard .days { grid-row: span 2; }
+  .lake .rest:not(:has(.days)) .side, .postcard .rest:not(:has(.days)) .side { grid-column: 1/-1; }
+  .postcard main { padding: 48px 24px 80px; }
+  .postcard .hero { min-height: 500px; padding: 40px; }
+  .postcard .stamp { width: 140px; right: 36px; top: 36px; }
+  .postcard .mark { width: 270px; right: 120px; top: 96px; }
+  .postcard .rest { padding: 48px; }
+  .postcard .intro { grid-column: 1/-1; font-size: 28px; max-width: 26em; }
+}
+.rest:not(:has(section,.intro)) { display: none!important; }
