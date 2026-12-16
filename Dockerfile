@@ -1,4 +1,5 @@
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
+# The official Go image, from a copy that does not depend on a login at Docker Hub.
+FROM --platform=$BUILDPLATFORM public.ecr.aws/docker/library/golang:1.27-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
