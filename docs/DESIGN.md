@@ -1,6 +1,6 @@
 # static-share design
 
-The design for the first version. Nothing is built yet.
+The design for the first version.
 
 ## 1. Goal and scope
 
@@ -114,12 +114,12 @@ So `/assets/app.js`, requested by a page in `/s/k7Qm.../`, redirects to `/s/k7Qm
 
 The redirect is a `302` with `Cache-Control: no-store`. If it were cached, one card's `/assets/app.js` could send another card to the wrong file.
 
-**What was tested** (16 December 2026, throwaway servers, a gated card):
+**What was tested** (16 December 2026, first with throwaway servers and a gated card, then with the real client):
 
 | Engine | Result |
 |---|---|
-| Chromium 145 | Stylesheets, images, CSS backgrounds, JavaScript modules and their imports, `fetch` and page links all worked |
-| WebKit on macOS, in the view that apps embed | The same, plus dynamic imports, audio and video with range requests |
+| Chromium 145 | Stylesheets, images, CSS backgrounds, JavaScript modules and their imports, dynamic imports, `fetch`, audio, video and page links all worked |
+| WebKit on macOS, in the view that apps embed | The same, with range requests for audio and video |
 
 **Still to test:** an iPhone, the built-in browsers of chat apps, and Firefox.
 
@@ -362,7 +362,7 @@ data/
 }
 ```
 
-`gate` is `null` for an open card, and `alias` is `null` when there is none.
+`gate` is `null` for an open card, and `alias` is left out when there is none.
 
 ### 7.2 Why not a database
 
@@ -378,7 +378,7 @@ Move to SQLite if the app ever needs several owners, search across many cards, o
 - **New link:** write the new index file, update `card.json`, delete the old index file. The old link stops working at the second step.
 - **Moving an alias:** clear it on the old card, write the index file, then set it on the new card.
 - **Delete:** remove the index files, then `card.json`, then the files.
-- On startup the admin removes leftovers: unfinished uploads, unused versions and index files that point nowhere.
+- On startup the admin removes leftovers: unfinished uploads, unused versions and index files that point nowhere. It also restores index files that are missing.
 
 The client reads the index and `card.json` on each request and keeps no cache, so every change takes effect at once.
 
@@ -444,7 +444,8 @@ internal/
   check/           finding and fixing links
   store/           cards, links, aliases
   auth/            hashing, signed cookies, guess limits
-  config/
+  config/          settings
+  web/             page layout, shared headers, starting and stopping
 ```
 
 - Uploads are streamed straight to the staging folder, not through Go's default form parser, which writes to `/tmp`.
@@ -500,6 +501,8 @@ The proxy network is left out because it depends on the host. `TRUST_PROXY` shou
 | `ADMIN_URL` | Admin | Address of the admin |
 | `TRUST_PROXY` | Both | Proxy addresses allowed to state the visitor's address |
 | `MAX_UPLOAD_MB` | Admin | Upload limit, default 95 |
+| `LISTEN` | Both | Address and port inside the container, default `:8080` |
+| `DATA_DIR` | Both | The data folder, default `/data` |
 
 ## 12. What this protects against
 

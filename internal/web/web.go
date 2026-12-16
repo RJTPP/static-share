@@ -1,0 +1,93 @@
+// Package web holds what the client and the admin share for writing web pages.
+package web
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	_ "embed"
+	"encoding/base64"
+	"errors"
+	"html/template"
+	"log/slog"
+	"net/http"
+	"os/signal"
+	"syscall"
+	"time"
+)
+
+//go:embed visitor.css
+var visitorCSS string
+
+// VisitorPage is one of the app's own pages that a visitor can see.
+type VisitorPage struct{ t *template.Template }
+
+// NewVisitorPage parses the page's body.
+func NewVisitorPage(body string) *VisitorPage {
+	t := template.Must(template.New("page").Parse(`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{template "title" .}}</title>
+<style>` + visitorCSS + `</style>
+</head>
+<body>
+<main>
+{{template "body" .}}
+</main>
+</body>
+</html>
+`))
+	return &VisitorPage{template.Must(t.Parse(body))}
+}
+
+var visitorPolicy = func() string {
+	sum := sha256.Sum256([]byte(visitorCSS))
+	return "default-src 'none'; style-src 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) +
+		"'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+}()
+
+// Write sends the page. It is never stored by a browser or a proxy.
+func (p *VisitorPage) Write(w http.ResponseWriter, status int, data any) {
+	var b bytes.Buffer
+	if err := p.t.Execute(&b, data); err != nil {
+		slog.Error("could not write a page", "error", err)
+		http.Error(w, "Something went wrong.", http.StatusInternalServerError)
+		return
+	}
+	h := w.Header()
+	PrivateHeaders(h)
+	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Security-Policy", visitorPolicy)
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	w.Write(b.Bytes())
+}
+
+// PrivateHeaders sets the headers that every response to a visitor has.
+func PrivateHeaders(h http.Header) {
+	h.Set("Referrer-Policy", "same-origin")
+	h.Set("X-Robots-Tag", "noindex, nofollow")
+	h.Set("X-Content-Type-Options", "nosniff")
+}
+
+// Serve runs the server until the process is told to stop, then lets requests finish.
+func Serve(s *http.Server) error {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	failed := make(chan error, 1)
+	go func() { failed <- s.ListenAndServe() }()
+	slog.Info("listening", "address", s.Addr)
+	select {
+	case err := <-failed:
+		return err
+	case <-ctx.Done():
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	if err := s.Shutdown(ctx); err != nil && !errors.Is(err, context.DeadlineExceeded) {
+		return err
+	}
+	return nil
+}

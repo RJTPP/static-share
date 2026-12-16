@@ -1,0 +1,123 @@
+package client
+
+import (
+	"errors"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"os"
+	"path"
+	"strings"
+	"syscall"
+	"time"
+
+	"golang.org/x/text/unicode/norm"
+
+	"static-share/internal/store"
+	"static-share/internal/web"
+)
+
+// serveFile sends one file of the card. name is the decoded path after /s/<token>/.
+func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, card *store.Card, name string) {
+	files, err := h.cards.Files(card)
+	if err != nil {
+		slog.Error("could not open a card's files", "card", card.ID, "error", err)
+		h.unavailable(w, nil)
+		return
+	}
+	defer files.Close()
+
+	f, found, err := find(files, name)
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			slog.Error("could not open a file", "card", card.ID, "error", err)
+		}
+		h.missing(w)
+		return
+	}
+	defer f.Close()
+	if found == "" { // a folder without its final slash
+		_, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.EscapedPath(), "/s/"), "/")
+		redirect(w, r, card.Token, rest+"/")
+		return
+	}
+
+	head := w.Header()
+	web.PrivateHeaders(head)
+	head.Set("Cache-Control", "private, no-cache")
+	head.Set("Content-Type", contentType(found))
+	// A version's files never change, so the version identifies the content of each address.
+	head.Set("ETag", `"`+card.Version+`"`)
+	http.ServeContent(w, r, "", time.Time{}, f)
+}
+
+// find opens the file for a path: the file itself, a folder's index.html, or name.html. It
+// returns an empty name for a folder that needs a final slash.
+func find(files *os.Root, name string) (*os.File, string, error) {
+	folder := name == "" || strings.HasSuffix(name, "/")
+	name = strings.TrimSuffix(norm.NFC.String(name), "/")
+	if name == "" {
+		name = "."
+	}
+	if !fs.ValidPath(name) || strings.ContainsAny(name, "\\\x00") {
+		return nil, "", fs.ErrNotExist
+	}
+	if folder {
+		name = path.Join(name, "index.html")
+	}
+	f, err := files.Open(name)
+	if errors.Is(err, fs.ErrNotExist) && !folder {
+		name += ".html"
+		f, err = files.Open(name)
+	}
+	if err != nil {
+		if errors.Is(err, syscall.ENOTDIR) {
+			err = fs.ErrNotExist
+		}
+		return nil, "", err
+	}
+	info, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return nil, "", err
+	}
+	if info.IsDir() {
+		if folder {
+			f.Close()
+			return nil, "", fs.ErrNotExist
+		}
+		return f, "", nil
+	}
+	return f, name, nil
+}
+
+// types lists the formats that cards use. Go's own list depends on files that the container does
+// not have.
+var types = map[string]string{
+	".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8",
+	".css": "text/css; charset=utf-8",
+	".js":  "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
+	".json": "application/json", ".map": "application/json", ".webmanifest": "application/manifest+json",
+	".txt": "text/plain; charset=utf-8", ".csv": "text/csv; charset=utf-8", ".md": "text/plain; charset=utf-8",
+	".xml": "application/xml", ".vtt": "text/vtt; charset=utf-8", ".pdf": "application/pdf",
+	".wasm": "application/wasm",
+
+	".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+	".gif": "image/gif", ".webp": "image/webp", ".avif": "image/avif", ".ico": "image/x-icon",
+	".bmp": "image/bmp", ".heic": "image/heic",
+
+	".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
+	".ogv": "video/ogg", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".aac": "audio/aac",
+	".wav": "audio/wav", ".ogg": "audio/ogg", ".oga": "audio/ogg", ".opus": "audio/ogg",
+	".flac": "audio/flac",
+
+	".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf",
+	".glb": "model/gltf-binary", ".gltf": "model/gltf+json",
+}
+
+func contentType(name string) string {
+	if t, ok := types[strings.ToLower(path.Ext(name))]; ok {
+		return t
+	}
+	return "application/octet-stream"
+}
