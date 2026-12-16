@@ -9,7 +9,6 @@ No domain or proxy is needed for this.
 1. Copy `.env.example` to `.env` and set:
 
    ```text
-   SHARE_URL=http://localhost:8080
    ADMIN_URL=http://127.0.0.1:8081
    ```
 
@@ -19,14 +18,14 @@ No domain or proxy is needed for this.
    docker compose up -d --build
    ```
 
-3. Open <http://127.0.0.1:8081> and create the password.
+3. Open <http://127.0.0.1:8081> and create the password. When the app asks where people will open your sites, type `http://localhost:8080`.
 
 Use this only for a test on one computer.
 
 ## Install it on a server
 
 1. **Choose two hostnames**, such as `share.example.com` for visitors and `share-admin.example.com` for the owner. Point both at your server. You never need another one for a new site.
-2. **Copy `.env.example` to `.env`** and fill in both addresses.
+2. **Copy `.env.example` to `.env`** and fill in the owner's address.
 3. **Start it:** `docker compose up -d --build`
 4. **Set up your proxy.** Send the visitor hostname to port 8080 and the owner hostname to port 8081. With Caddy:
 
@@ -39,7 +38,7 @@ Use this only for a test on one computer.
    }
    ```
 
-5. **Open the owner address straight away** and create the password. Until then, anyone who finds that address could create it first.
+5. **Open the owner address straight away** and create the password. Until then, anyone who finds that address could create it first. The app then asks for the visitors' address and checks that it answers. You can change it later in Settings.
 6. **Upload a test site** and open it on a phone.
 
 If your proxy runs in Docker, put it on the same Docker network, forward to `client:8080` and `admin:8080`, and remove the `ports` sections from `compose.yaml`.
@@ -95,7 +94,7 @@ The `chown` line gives the files back to the app's user, because Docker copies t
 
 Sites deleted and links replaced after the backup will work again, so check the list of sites.
 
-**Update.** Make a backup, get the new version, then run `docker compose up -d --build`.
+**Update.** Make a backup, get the new version, then run `docker compose up -d --build`. If your `.env` still has `SHARE_URL`, the app takes that address over the first time. After that it is changed in Settings, and you can remove the line.
 
 **Forgotten password.** This removes the password and keeps the sites. Then open the owner address straight away and create a new one:
 

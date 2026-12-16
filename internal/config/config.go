@@ -14,7 +14,7 @@ import (
 
 // Config holds the settings for both the client and the admin.
 type Config struct {
-	ShareURL  *url.URL // public address of the client
+	ShareURL  string   // the first value of the share address, from an older installation
 	AdminURL  *url.URL // address of the admin; nil in the client
 	DataDir   string
 	Listen    string
@@ -37,10 +37,6 @@ func load(env func(string) string, admin bool) (*Config, error) {
 	}
 	c := &Config{DataDir: or("DATA_DIR", "/data"), Listen: or("LISTEN", ":8080")}
 
-	var err error
-	if c.ShareURL, err = origin("SHARE_URL", or("SHARE_URL", "")); err != nil {
-		return nil, err
-	}
 	for _, s := range strings.FieldsFunc(or("TRUST_PROXY", ""), func(r rune) bool { return r == ',' || r == ' ' }) {
 		p, err := prefix(s)
 		if err != nil {
@@ -52,13 +48,11 @@ func load(env func(string) string, admin bool) (*Config, error) {
 		return c, nil
 	}
 
-	if c.AdminURL, err = origin("ADMIN_URL", or("ADMIN_URL", "")); err != nil {
-		return nil, err
+	var err error
+	if c.AdminURL, err = Origin(or("ADMIN_URL", "")); err != nil {
+		return nil, errors.New("ADMIN_URL must be an address such as https://share-admin.example.com, without a path")
 	}
-	// Ports do not count: browsers share cookies between ports of one hostname.
-	if strings.EqualFold(c.AdminURL.Hostname(), c.ShareURL.Hostname()) {
-		return nil, errors.New("ADMIN_URL and SHARE_URL must use different hostnames, so that a site cannot reach the admin")
-	}
+	c.ShareURL = or("SHARE_URL", "")
 	mb, err := strconv.ParseInt(or("MAX_UPLOAD_MB", "95"), 10, 32)
 	if err != nil || mb < 1 {
 		return nil, errors.New("MAX_UPLOAD_MB must be a whole number above 0")
@@ -70,11 +64,20 @@ func load(env func(string) string, admin bool) (*Config, error) {
 // SharesDir is the part of the data folder that the client reads.
 func (c *Config) SharesDir() string { return filepath.Join(c.DataDir, "shares") }
 
-func origin(name, value string) (*url.URL, error) {
+// Errors from Origin.
+var (
+	ErrNotAddress = errors.New("config: not a web address")
+	ErrHasPath    = errors.New("config: the address has more than a hostname")
+)
+
+// Origin reads a web address that has only a scheme, a hostname and perhaps a port.
+func Origin(value string) (*url.URL, error) {
 	u, err := url.Parse(value)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" ||
-		strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
-		return nil, fmt.Errorf("%s must be an address such as https://share.example.com, without a path", name)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || u.User != nil {
+		return nil, ErrNotAddress
+	}
+	if strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "" {
+		return nil, ErrHasPath
 	}
 	return &url.URL{Scheme: u.Scheme, Host: strings.ToLower(u.Host)}, nil
 }

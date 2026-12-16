@@ -6,16 +6,19 @@ import (
 	"strings"
 
 	"rsc.io/qr"
+
+	"static-share/internal/store"
 )
 
 // qrCode is a QR code as shapes for an SVG. One unit is one module, the small square that the
 // code is made of.
 type qrCode struct {
-	Size int    // with the empty border
-	Path string // the dark modules
+	Size int    `json:"size"` // with the empty border
+	Path string `json:"path"` // the dark modules
 
 	// The icon goes in an empty square in the middle.
-	MarkAt, MarkSize float64
+	MarkAt   float64 `json:"markAt,omitempty"`
+	MarkSize float64 `json:"markSize,omitempty"`
 }
 
 const quietZone = 4 // modules around the code that the standard asks for
@@ -68,31 +71,28 @@ func newQR(link string, icon bool) (*qrCode, error) {
 	return q, nil
 }
 
-func (h *Handler) qrPage(w http.ResponseWriter, r *http.Request) {
+// qrCodes sends the code for the site's link, with and without room for an icon. The browser draws
+// it, because it can draw every kind of icon.
+func (h *Handler) qrCodes(w http.ResponseWriter, r *http.Request) {
 	site, err := h.sites.Get(r.PathValue("id"))
 	if err != nil {
 		h.failed(w, r, err)
 		return
 	}
-	if !site.Enabled { // its link does not work
-		h.done(w, r, "/sites/"+site.ID)
+	link := h.link(site)
+	if link == "" {
+		h.failed(w, r, store.ErrNotFound)
 		return
 	}
-	v := h.siteView(site)
-	shown := v["Site"].(siteView).Icon // the one that the page draws
-	choice := r.URL.Query().Get("icon")
-	switch {
-	case choice == "none", choice == "app", choice == "site" && shown != nil:
-	case shown != nil:
-		choice = "site"
-	default:
-		choice = "app"
-	}
-	code, err := newQR(v["Site"].(siteView).Link, choice != "none")
+	plain, err := newQR(link, false)
 	if err != nil {
 		h.failed(w, r, err)
 		return
 	}
-	v["Code"], v["Choice"], v["HasIcon"] = code, choice, shown != nil
-	h.render(w, 200, "qr", v)
+	marked, err := newQR(link, true)
+	if err != nil {
+		h.failed(w, r, err)
+		return
+	}
+	reply(w, map[string]*qrCode{"plain": plain, "marked": marked})
 }

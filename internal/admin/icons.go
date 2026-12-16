@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -228,51 +229,35 @@ func (h *Handler) iconImage(w http.ResponseWriter, r *http.Request) {
 		w.Write(data)
 		return
 	}
-	h.notFound(w)
+	h.failed(w, r, store.ErrNotFound)
 }
 
-// iconView is an icon as the tile on a page needs it.
-type iconView struct {
-	URL  string
-	Key  string // for an id on the page
-	Fill bool
+// iconJSON is a site's icon for the browser.
+type iconJSON struct {
+	Choice string     `json:"choice"` // "site", "own" or "letter"
+	Found  *imageJSON `json:"found"`
+	Own    *imageJSON `json:"own"`
 }
 
-func (h *Handler) iconView(id string, f *iconFile) *iconView {
-	if f == nil {
-		return nil
+type imageJSON struct {
+	URL  string `json:"url"`
+	Fill bool   `json:"fill"` // a full picture, not a logo that needs a tile behind it
+}
+
+func (h *Handler) iconJSON(id string) iconJSON {
+	image := func(f *iconFile) *imageJSON {
+		if f == nil {
+			return nil
+		}
+		return &imageJSON{URL: "/api/sites/" + id + "/icons/" + f.Sum, Fill: f.Fill}
 	}
-	return &iconView{URL: "/sites/" + id + "/icons/" + f.Sum, Key: f.Sum, Fill: f.Fill}
+	s := h.icons.get(id)
+	return iconJSON{Choice: cmp.Or(s.Choice, "site"), Found: image(s.Found), Own: image(s.Own)}
 }
 
-func (h *Handler) iconPageView(site *store.Site) view {
-	v := h.siteView(site)
-	state := h.icons.get(site.ID)
-	tile := func(f *iconFile) view {
-		letter, tone := tile(site.Name, site.ID)
-		return view{"Letter": letter, "Tone": tone, "Icon": h.iconView(site.ID, f)}
-	}
-	chosen := state.Choice
-	if chosen == "" {
-		chosen = "site"
-	}
-	v["State"], v["Chosen"] = state, chosen
-	v["FoundTile"], v["OwnTile"], v["LetterTile"] = tile(state.Found), tile(state.Own), tile(nil)
-	return v
-}
+var errIconSize = problem("icon.large")
 
-func (h *Handler) iconPage(w http.ResponseWriter, r *http.Request) {
-	site, err := h.sites.Get(r.PathValue("id"))
-	if err != nil {
-		h.failed(w, r, err)
-		return
-	}
-	h.render(w, 200, "icon", h.iconPageView(site))
-}
-
-var errIconSize = userError("This image is too large. The limit is 2 MB.")
-
-// changeIcon saves the choice on the Icon page. A new image is chosen by uploading it.
+// changeIcon saves the choice of icon. A new image is chosen by uploading it.
 func (h *Handler) changeIcon(w http.ResponseWriter, r *http.Request) {
 	site, err := h.sites.Get(r.PathValue("id"))
 	if err != nil {
@@ -284,37 +269,28 @@ func (h *Handler) changeIcon(w http.ResponseWriter, r *http.Request) {
 		err = h.icons.change(site.ID, func(_ *store.Site, s *iconState, save func(*icon.Icon) (*iconFile, error)) (err error) {
 			switch {
 			case picture != nil && choice != "own":
-				err = userError("To use this image, also choose “Your own image”.")
+				err = problem("error.unclear")
 			case picture != nil:
 				s.Choice = "own"
 				s.Own, err = save(picture)
 			case choice == "own" && s.Own == nil:
-				err = userError("Choose an image first.")
+				err = problem("icon.none")
 			case choice == "own", choice == "letter":
 				s.Choice = choice
 			case choice == "site":
 				s.Choice = ""
 			default:
-				err = userError("Choose which icon to use.")
+				err = problem("error.unclear")
 			}
 			return err
 		})
 	}
-	var own userError
-	if errors.As(err, &own) {
-		h.render(w, http.StatusUnprocessableEntity, "icon", h.iconPageView(site).with("Error", own.Error()))
-		return
-	}
-	if err != nil {
-		h.failed(w, r, err)
-		return
-	}
-	h.done(w, r, "/sites/"+site.ID+"?done=saved")
+	h.replySite(w, r, site.ID, err)
 }
 
 // readIconForm returns the choice, and the uploaded image if there is one.
 func readIconForm(w http.ResponseWriter, r *http.Request) (string, *icon.Icon, error) {
-	const limit = icon.MaxBytes + maxFormSize
+	const limit = icon.MaxBytes + maxJSON
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	// The whole form fits in memory, so nothing is written to a temporary file.
 	if err := r.ParseMultipartForm(limit); err != nil {
@@ -322,7 +298,7 @@ func readIconForm(w http.ResponseWriter, r *http.Request) (string, *icon.Icon, e
 		if errors.As(err, &large) || strings.Contains(err.Error(), "too large") {
 			return "", nil, errIconSize
 		}
-		return "", nil, userError("Choose which icon to use.")
+		return "", nil, problem("error.unclear")
 	}
 	choice := r.PostFormValue("choice")
 	files := r.MultipartForm.File["image"]
@@ -341,11 +317,11 @@ func readIconForm(w http.ResponseWriter, r *http.Request) (string, *icon.Icon, e
 	picture, err := icon.ReadUpload(data)
 	switch {
 	case errors.Is(err, icon.ErrSmall):
-		err = userError("This image is too small. Use one that is at least 48 pixels on each side.")
+		err = problem("icon.small")
 	case errors.Is(err, icon.ErrLarge):
 		err = errIconSize
 	case errors.Is(err, icon.ErrFormat):
-		err = userError("This file cannot be used as an icon. Choose a PNG, JPG, WebP or SVG image.")
+		err = problem("icon.wrongType")
 	}
 	return choice, picture, err
 }

@@ -15,8 +15,8 @@ services:
     mem_limit: 1g
     command: ["admin"]
     environment:
-      SHARE_URL: ${SHARE_URL:?Copy .env.example to .env and fill it in}
       ADMIN_URL: ${ADMIN_URL:?Copy .env.example to .env and fill it in}
+      SHARE_URL: ${SHARE_URL:-} # only older installations have it; the app takes it over once
       TRUST_PROXY: ${TRUST_PROXY:-}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-95}
     volumes:
@@ -30,7 +30,6 @@ services:
     mem_limit: 512m
     command: ["client"]
     environment:
-      SHARE_URL: ${SHARE_URL:?Copy .env.example to .env and fill it in}
       TRUST_PROXY: ${TRUST_PROXY:-}
     volumes:
       - type: volume

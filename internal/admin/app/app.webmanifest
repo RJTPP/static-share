@@ -1,0 +1,13 @@
+{
+  "name": "StaticShare",
+  "short_name": "StaticShare",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eaf0fc",
+  "theme_color": "#eaf0fc",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

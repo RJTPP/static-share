@@ -4,6 +4,7 @@
 //	shares/aliases/<alias>    holds the site's id
 //	shares/sites/<id>/site.json
 //	shares/sites/<id>/files/<version>/
+//	shares/settings.json
 //
 // site.json is the source of truth. The links and aliases folders are only an index.
 package store
@@ -39,6 +40,7 @@ type Site struct {
 type Gate struct {
 	Prompt     string `json:"prompt"`
 	AnswerHash string `json:"answerHash"`
+	From       string `json:"from,omitempty"` // who sent it, if the owner wants to say so
 }
 
 // PasswordPrompt is the prompt of a gate that asks for a password.

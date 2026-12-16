@@ -17,6 +17,8 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"static-share/internal/words"
 )
 
 //go:embed visitor.css
@@ -41,7 +43,7 @@ type VisitorPage struct{ t *template.Template }
 // NewVisitorPage parses the page's body.
 func NewVisitorPage(body string) *VisitorPage {
 	t := template.Must(template.New("page").Funcs(template.FuncMap{
-		"scene": Scene,
+		"closed": Closed, "blind": Blind, "t": words.T,
 		// As a value the stylesheet stays exactly as it is, so it matches the hash in visitorPolicy.
 		"css": func() template.CSS { return template.CSS(visitorCSS) },
 	}).Parse(`<!doctype html>
@@ -53,7 +55,7 @@ func NewVisitorPage(body string) *VisitorPage {
 <style>{{css}}</style>
 </head>
 <body>
-<main class="mx-auto grid min-h-dvh max-w-md content-center justify-items-center gap-6 px-5 py-10 text-center">
+<main>
 {{template "body" .}}
 </main>
 </body>

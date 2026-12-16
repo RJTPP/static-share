@@ -1,8 +1,0 @@
-{{define "title"}}Turn off{{end}}
-{{define "back"}}{{template "site-back" .}}{{end}}
-{{define "back-name"}}{{.Site.Name}}{{end}}
-{{define "body"}}<h1>Turn off</h1>
-{{template "error" .}}
-<form class="grid gap-4" method="post" action="/sites/{{.Site.ID}}/settings"><input type="hidden" name="change" value="off">
-<p class="panel p-5">The link stops working until you turn the site on again. Nothing is deleted, and the same link works again later.</p>
-<button class="btn">Turn off</button></form>{{end}}

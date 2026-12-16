@@ -2,23 +2,25 @@
 package admin
 
 import (
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"static-share/internal/auth"
 	"static-share/internal/config"
 	"static-share/internal/store"
 	"static-share/internal/web"
+	"static-share/internal/words"
 )
 
 const (
-	loginLife   = 30 * 24 * time.Hour
-	cookieUse   = "owner"
-	maxFormSize = 64 << 10
+	loginLife = 30 * 24 * time.Hour
+	cookieUse = "owner"
+	maxJSON   = 64 << 10
 )
 
 // Handler answers requests from the owner.
@@ -29,7 +31,11 @@ type Handler struct {
 	owner   *ownerStore
 	icons   *icons
 	logins  *auth.Limiter
+	sizes   sizes
 	mux     *http.ServeMux
+
+	mu    sync.Mutex
+	share *url.URL // the share address; nil until the owner has set it
 }
 
 // New makes the owner's side of the app.
@@ -46,51 +52,55 @@ func New(cfg *config.Config, sites *store.Store) (*Handler, error) {
 		cfg: cfg, sites: sites, uploads: up, owner: &ownerStore{root: sites.Root()}, icons: pictures,
 		logins: auth.NewLimiter(5, 15*time.Minute), mux: http.NewServeMux(),
 	}
+	if err := h.firstSettings(); err != nil {
+		return nil, err
+	}
 	if cfg.AdminURL.Scheme == "http" {
 		slog.Warn("ADMIN_URL does not use https; use this only on a private network")
 	}
-
-	h.mux.HandleFunc("GET /setup", h.setupPage)
-	h.mux.HandleFunc("POST /setup", h.setup)
-	h.mux.HandleFunc("GET /login", h.loginPage)
-	h.mux.HandleFunc("POST /login", h.login)
-	h.mux.HandleFunc("POST /logout", h.logout)
-	h.mux.HandleFunc("GET /settings", h.settingsPage)
-	h.mux.HandleFunc("POST /settings/password", h.changePassword)
-
-	h.mux.HandleFunc("GET /{$}", h.listPage)
-	h.mux.HandleFunc("GET /sites/new", h.newPage)
-	h.mux.HandleFunc("POST /sites", h.create)
-	h.mux.HandleFunc("GET /sites/{id}", h.sitePage)
-	for _, page := range []string{"files", "who", "alias", "name", "off", "new-link", "delete"} {
-		h.mux.HandleFunc("GET /sites/{id}/"+page, h.siteSubPage(page))
-	}
-	h.mux.HandleFunc("GET /sites/{id}/icon", h.iconPage)
-	h.mux.HandleFunc("POST /sites/{id}/icon", h.changeIcon)
-	h.mux.HandleFunc("GET /sites/{id}/icons/{sum}", h.iconImage)
-	h.mux.HandleFunc("GET /sites/{id}/qr", h.qrPage)
-	h.mux.HandleFunc("POST /sites/{id}/files", h.replace)
-	h.mux.HandleFunc("POST /sites/{id}/check", h.recheck)
-	h.mux.HandleFunc("POST /sites/{id}/settings", h.changeSite)
-	h.mux.HandleFunc("POST /sites/{id}/new-link", h.newLink)
-	h.mux.HandleFunc("POST /sites/{id}/delete", h.deleteSite)
-
-	h.mux.HandleFunc("GET /uploads/{id}", h.uploadPage)
-	h.mux.HandleFunc("POST /uploads/{id}/fix", h.fixUpload)
-	h.mux.HandleFunc("POST /uploads/{id}/publish", h.publishUpload)
-	h.mux.HandleFunc("POST /uploads/{id}/cancel", h.cancelUpload)
-	h.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { h.notFound(w) })
+	h.routes()
 	return h, nil
+}
+
+func (h *Handler) routes() {
+	on := func(pattern string, do http.HandlerFunc) { h.mux.HandleFunc(pattern, do) }
+	on("GET /api/session", h.session)
+	on("POST /api/setup", h.setup)
+	on("POST /api/login", h.login)
+	on("POST /api/logout", h.logout)
+	on("POST /api/password", h.changePassword)
+
+	on("GET /api/state", h.state)
+	on("PUT /api/settings", h.changeSettings)
+
+	on("PATCH /api/sites/{id}", h.changeSite)
+	on("DELETE /api/sites/{id}", h.deleteSite)
+	on("POST /api/sites/{id}/new-link", h.newLink)
+	on("GET /api/sites/{id}/files", h.listFiles)
+	on("POST /api/sites/{id}/files", h.replace)
+	on("POST /api/sites/{id}/check", h.recheck)
+	on("GET /api/sites/{id}/qr", h.qrCodes)
+	on("POST /api/sites/{id}/icon", h.changeIcon)
+	on("GET /api/sites/{id}/icons/{sum}", h.iconImage)
+
+	on("POST /api/uploads", h.receiveUpload)
+	on("GET /api/uploads/{id}", h.showUpload)
+	on("POST /api/uploads/{id}/fix", h.fixUpload)
+	on("POST /api/uploads/{id}/publish", h.publishUpload)
+	on("DELETE /api/uploads/{id}", h.discardUpload)
+	on("/", func(w http.ResponseWriter, r *http.Request) { h.failed(w, r, store.ErrNotFound) })
 }
 
 // ClearUploads removes uploads that waited too long. Call it now and then.
 func (h *Handler) ClearUploads() { h.uploads.clear(false) }
 
+// open lists the few addresses that work without a login.
+var open = map[string]bool{"/api/session": true, "/api/setup": true, "/api/login": true}
+
 // ServeHTTP lets a request through only when it may be there.
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	head := w.Header()
-	head.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "+
-		"font-src 'self'; manifest-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+	head.Set("Content-Security-Policy", h.policy())
 	head.Set("Cache-Control", "no-store")
 	head.Set("Referrer-Policy", "same-origin")
 	head.Set("X-Content-Type-Options", "nosniff")
@@ -106,33 +116,42 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(r.URL.Path, "/static/"):
 		static(w, r)
 		return
+	case r.URL.Path == "/reach":
+		reachPage(w)
+		return
+	case !strings.HasPrefix(r.URL.Path, "/api/"):
+		shell(w, r)
+		return
 	}
 
 	// The sites' hostname belongs to the same site, so the login cookie alone does not prove that
 	// a change came from the admin's own pages.
 	if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Header.Get("Origin") != h.cfg.AdminURL.String() {
-		h.problem(w, r, http.StatusForbidden, "This request did not come from the admin page. If it did, check that ADMIN_URL matches the address you use.")
+		fail(w, http.StatusForbidden, words.T("error.origin"))
 		return
 	}
+	if !open[r.URL.Path] {
+		owner, err := h.owner.get()
+		if err != nil {
+			h.failed(w, r, err)
+			return
+		}
+		if owner == nil || !h.loggedIn(r, owner) {
+			fail(w, http.StatusUnauthorized, words.T("login.expired"))
+			return
+		}
+	}
+	h.mux.ServeHTTP(w, r)
+}
 
-	owner, err := h.owner.get()
-	if err != nil {
-		h.failed(w, r, err)
-		return
+// policy says what the owner's pages may load. Only previews come from another address.
+func (h *Handler) policy() string {
+	share := ""
+	if u := h.shareURL(); u != nil {
+		share = " " + u.String()
 	}
-	setup, login := r.URL.Path == "/setup", r.URL.Path == "/login"
-	switch {
-	case owner == nil && !setup:
-		h.done(w, r, "/setup")
-	case owner == nil:
-		h.mux.ServeHTTP(w, r)
-	case h.loggedIn(r, owner) && (setup || login), setup:
-		h.done(w, r, "/")
-	case !h.loggedIn(r, owner) && !login:
-		h.done(w, r, "/login")
-	default:
-		h.mux.ServeHTTP(w, r)
-	}
+	return "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; " +
+		"manifest-src 'self'; connect-src 'self'; frame-src 'self'" + share + "; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
 }
 
 func (h *Handler) secure() bool { return h.cfg.AdminURL.Scheme == "https" }
@@ -144,9 +163,9 @@ func (h *Handler) cookieName() string {
 	return "owner"
 }
 
-func (h *Handler) loggedIn(r *http.Request, w *owner) bool {
+func (h *Handler) loggedIn(r *http.Request, o *owner) bool {
 	c, err := r.Cookie(h.cookieName())
-	return err == nil && auth.Signed(w.SessionKey, cookieUse, c.Value, time.Now())
+	return err == nil && auth.Signed(o.SessionKey, cookieUse, c.Value, time.Now())
 }
 
 func (h *Handler) setLogin(w http.ResponseWriter, o *owner) {
@@ -156,17 +175,34 @@ func (h *Handler) setLogin(w http.ResponseWriter, o *owner) {
 	})
 }
 
-func (h *Handler) setupPage(w http.ResponseWriter, r *http.Request) { h.render(w, 200, "setup", nil) }
-
-func (h *Handler) setup(w http.ResponseWriter, r *http.Request) {
-	password := h.form(w, r).Get("password")
-	if err := checkNewPassword(password, r.PostForm.Get("again")); err != nil {
-		h.render(w, http.StatusUnprocessableEntity, "setup", view{"Error": err.Error()})
+// session tells the browser app where to start.
+func (h *Handler) session(w http.ResponseWriter, r *http.Request) {
+	o, err := h.owner.get()
+	if err != nil {
+		h.failed(w, r, err)
 		return
 	}
-	o, err := h.owner.create(password)
+	state := "in"
+	if o == nil {
+		state = "setup"
+	} else if !h.loggedIn(r, o) {
+		state = "login"
+	}
+	reply(w, map[string]string{"state": state})
+}
+
+func (h *Handler) setup(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Password string }
+	err := readJSON(w, r, &in)
+	if err == nil {
+		err = checkNewPassword(in.Password)
+	}
+	var o *owner
+	if err == nil {
+		o, err = h.owner.create(in.Password)
+	}
 	if errors.Is(err, errOwnerExists) {
-		h.done(w, r, "/login")
+		fail(w, http.StatusConflict, words.T("login.exists"))
 		return
 	}
 	if err != nil {
@@ -175,31 +211,32 @@ func (h *Handler) setup(w http.ResponseWriter, r *http.Request) {
 	}
 	slog.Info("the owner's password was created")
 	h.setLogin(w, o)
-	h.done(w, r, "/")
+	reply(w, nil)
 }
-
-func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) { h.render(w, 200, "login", nil) }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
-	password := h.form(w, r).Get("password")
-	o, ok := h.checkPassword(w, r, "login", nil, password)
-	if !ok {
+	var in struct{ Password string }
+	if err := readJSON(w, r, &in); err != nil {
+		h.failed(w, r, err)
 		return
 	}
-	h.setLogin(w, o)
-	h.done(w, r, "/")
+	if o, ok := h.checkPassword(w, r, in.Password); ok {
+		h.setLogin(w, o)
+		reply(w, nil)
+	}
 }
 
-// checkPassword compares the owner's password and shows the page again when it is wrong.
-func (h *Handler) checkPassword(w http.ResponseWriter, r *http.Request, page string, v view, password string) (*owner, bool) {
+// checkPassword compares the owner's password and answers the request when it is wrong.
+func (h *Handler) checkPassword(w http.ResponseWriter, r *http.Request, password string) (*owner, bool) {
 	who := auth.Visitor(r, h.cfg.Proxies)
 	if !h.logins.Take(who) {
-		h.render(w, http.StatusTooManyRequests, page, v.with("Error", "Too many wrong passwords. Wait 15 minutes and try again."))
+		fail(w, http.StatusTooManyRequests, words.T("login.locked"))
 		return nil, false
 	}
 	o, err := h.owner.get()
 	if err != nil || o == nil {
-		h.failed(w, r, err)
+		h.logins.GiveBack(who)
+		h.failed(w, r, errors.Join(err, store.ErrNotFound))
 		return nil, false
 	}
 	right := false
@@ -210,7 +247,7 @@ func (h *Handler) checkPassword(w http.ResponseWriter, r *http.Request, page str
 		}
 	}
 	if !right {
-		h.render(w, http.StatusUnprocessableEntity, page, v.with("Error", "That password is not right."))
+		h.failed(w, r, problem("login.wrong"))
 		return nil, false
 	}
 	h.logins.GiveBack(who)
@@ -222,91 +259,28 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 		h.failed(w, r, err)
 		return
 	}
-	h.done(w, r, "/login")
-}
-
-func (h *Handler) settingsPage(w http.ResponseWriter, r *http.Request) {
-	h.render(w, 200, "settings", h.notice(r))
+	reply(w, nil)
 }
 
 func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) {
-	form := h.form(w, r)
-	old, ok := h.checkPassword(w, r, "settings", view{}, form.Get("current"))
+	var in struct{ Current, Password string }
+	err := readJSON(w, r, &in)
+	if err == nil {
+		err = checkNewPassword(in.Password)
+	}
+	if err != nil {
+		h.failed(w, r, err)
+		return
+	}
+	old, ok := h.checkPassword(w, r, in.Current)
 	if !ok {
 		return
 	}
-	if err := checkNewPassword(form.Get("password"), form.Get("again")); err != nil {
-		h.render(w, http.StatusUnprocessableEntity, "settings", view{"Error": err.Error()})
-		return
-	}
-	o, err := h.owner.change(old, form.Get("password"))
+	o, err := h.owner.change(old, in.Password)
 	if err != nil {
 		h.failed(w, r, err)
 		return
 	}
 	h.setLogin(w, o)
-	h.done(w, r, "/settings?done=password")
-}
-
-// form reads an ordinary form. A broken or huge one counts as empty.
-func (h *Handler) form(w http.ResponseWriter, r *http.Request) formValues {
-	r.Body = http.MaxBytesReader(w, r.Body, maxFormSize)
-	if err := r.ParseForm(); err != nil {
-		return formValues{}
-	}
-	return formValues(r.PostForm)
-}
-
-type formValues map[string][]string
-
-func (f formValues) Get(name string) string {
-	if v := f[name]; len(v) > 0 {
-		return v[0]
-	}
-	return ""
-}
-
-// wantsJSON is true for the upload script, which shows progress and errors on the same page.
-func wantsJSON(r *http.Request) bool { return r.Header.Get("Accept") == "application/json" }
-
-// done sends the owner to another page.
-func (h *Handler) done(w http.ResponseWriter, r *http.Request, location string) {
-	if wantsJSON(r) {
-		writeJSON(w, http.StatusOK, map[string]string{"location": location})
-		return
-	}
-	http.Redirect(w, r, location, http.StatusSeeOther)
-}
-
-// problem shows an error on a page of its own.
-func (h *Handler) problem(w http.ResponseWriter, r *http.Request, status int, text string) {
-	if wantsJSON(r) {
-		writeJSON(w, status, map[string]string{"error": text})
-		return
-	}
-	h.render(w, status, "problem", view{"Error": text})
-}
-
-// failed hides the details of an unexpected error from the page and logs them.
-func (h *Handler) failed(w http.ResponseWriter, r *http.Request, err error) {
-	var own userError
-	switch {
-	case errors.As(err, &own):
-		h.problem(w, r, http.StatusUnprocessableEntity, own.Error())
-	case errors.Is(err, store.ErrNotFound):
-		h.notFound(w)
-	default:
-		slog.Error("request failed", "request", r.Pattern, "error", web.Cause(err))
-		h.problem(w, r, http.StatusInternalServerError, "Something went wrong. Nothing was changed. Try again, and check the app's log if it keeps happening.")
-	}
-}
-
-func (h *Handler) notFound(w http.ResponseWriter) {
-	h.render(w, http.StatusNotFound, "problem", view{"Error": "This page does not exist. The site may have been deleted."})
-}
-
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(v)
+	reply(w, nil)
 }

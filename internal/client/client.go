@@ -37,7 +37,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.URL.Path == "/healthz":
 		w.Header().Set("Cache-Control", "no-store")
-		w.Write([]byte("ok\n"))
+		w.Header().Set("Access-Control-Allow-Origin", "*") // the owner's browser tests the share address with it
+		w.Write([]byte("static-share\n"))
 	case r.URL.Path == web.FontPath:
 		web.ServeFont(w)
 	case strings.HasPrefix(r.URL.Path, "/s/"):
@@ -90,8 +91,9 @@ func (h *Handler) site(w http.ResponseWriter, r *http.Request) {
 // is in the Referer header, and its path names the site.
 func (h *Handler) rootLink(w http.ResponseWriter, r *http.Request) {
 	from, err := url.Parse(r.Referer())
-	if err == nil && (r.Method == http.MethodGet || r.Method == http.MethodHead) &&
-		from.Scheme == h.cfg.ShareURL.Scheme && strings.EqualFold(from.Host, h.cfg.ShareURL.Host) {
+	share := h.share()
+	if err == nil && share != nil && (r.Method == http.MethodGet || r.Method == http.MethodHead) &&
+		from.Scheme == share.Scheme && strings.EqualFold(from.Host, share.Host) {
 		path, inSite := strings.CutPrefix(from.Path, "/s/")
 		if token, _, _ := strings.Cut(path, "/"); inSite && store.ValidToken(token) {
 			redirect(w, r, token, strings.TrimPrefix(r.URL.EscapedPath(), "/"))
@@ -99,6 +101,16 @@ func (h *Handler) rootLink(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	h.unavailable(w, nil)
+}
+
+// share is the address that visitors use. It can change while the app runs.
+func (h *Handler) share() *url.URL {
+	s, err := h.sites.Settings()
+	if err != nil {
+		slog.Error("could not read the settings", "error", web.Cause(err))
+		return nil
+	}
+	return s.Share()
 }
 
 // redirect sends the visitor to a path inside a site. It must not be stored: an alias can move,
@@ -115,10 +127,9 @@ func redirect(w http.ResponseWriter, r *http.Request, token, escapedPath string)
 }
 
 var unavailablePage = web.NewVisitorPage(`
-{{define "title"}}This page isn’t available{{end}}
-{{define "body"}}{{scene "gone"}}
-<div class="grid gap-3"><h1>This page isn’t available</h1>
-<p class="text-dim">The link may have changed. Ask the person who sent it for a new one.</p></div>{{end}}`)
+{{define "title"}}{{t "visit.gone"}}{{end}}
+{{define "body"}}{{blind}}
+<div class="words"><h1>{{t "visit.gone"}}</h1><p class="dim">{{t "visit.goneText"}}</p></div>{{end}}`)
 
 // unavailable gives the same answer for an unknown link, an old one and a site that is off.
 func (h *Handler) unavailable(w http.ResponseWriter, err error) {

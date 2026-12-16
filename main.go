@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"time"
+	_ "time/tzdata" // the image has no time zones of its own
 
 	"static-share/internal/admin"
 	"static-share/internal/client"

@@ -1,9 +1,0 @@
-{{define "title"}}Files{{end}}
-{{define "back"}}{{template "site-back" .}}{{end}}
-{{define "back-name"}}{{.Site.Name}}{{end}}
-{{define "body"}}<h1>Files</h1>
-{{template "error" .}}
-<form class="panel grid gap-4 p-5" method="post" action="/sites/{{.Site.ID}}/files" enctype="multipart/form-data" data-upload>
-<div><h2>Replace files</h2><p class="text-dim">The link stays the same. The current files stay live until the new ones are ready.</p></div>
-{{template "file" .}}<button class="btn">Replace files</button></form>
-<form class="panel grid gap-4 p-5" method="post" action="/sites/{{.Site.ID}}/check"><div><h2>Check the current files</h2><p class="text-dim">Looks for missing files and for links that may not work on every phone.</p></div><button class="btn btn-soft">Check files</button></form>{{end}}

@@ -1,4 +1,0 @@
-@import "tailwindcss" source(none);
-@source "../internal/client/*.go";
-@source "../internal/web/*.go";
-@import "./theme.css";

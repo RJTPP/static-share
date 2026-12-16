@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="title">
+  <title id="title">StaticShare: a smiling star peeking over a browser window</title>
+  <rect width="512" height="512" rx="114" fill="#C8DCF8"/>
+  <g transform="translate(26 -4) scale(.89)"><path stroke="#1A2745" stroke-width="14" stroke-linejoin="round" fill="#FFDA58" d="M146 292C123 261 72 205 73 163C74 121 131 123 178 117C186 116 189 113 194 106C220 68 238 35 266 35C302 35 315 85 339 126C341 130 344 131 350 133C407 148 449 156 443 195C440 218 408 242 374 275L350 303H164Z"/><g fill="#1A2745" transform="rotate(5.5 259 178)"><circle cx="217" cy="178" r="14.5"/><circle cx="303" cy="178" r="14.5"/><path d="M239 199C247 215 272 215 281 199" fill="none" stroke="#1A2745" stroke-width="11" stroke-linecap="round"/></g></g>
+  <path d="M136 236H376C446.2 236 454 243.8 454 314V408C454 478.2 446.2 486 376 486H136C65.8 486 58 478.2 58 408V314C58 243.8 65.8 236 136 236Z" fill="#2E5BB7"/>
+  <g fill="#fff"><circle cx="112" cy="281" r="13"/><circle cx="152" cy="281" r="13"/><path d="M136 312H376C424.6 312 430 317.4 430 366V408C430 456.6 424.6 462 376 462H136C87.4 462 82 456.6 82 408V366C82 317.4 87.4 312 136 312Z"/></g>
+  <g fill="#C8DCF8"><rect x="122" y="350" width="196" height="24" rx="12"/><rect x="122" y="396" width="122" height="24" rx="12"/></g>
+  <g transform="translate(26 -4) scale(.89)"><g stroke="#1A2745" stroke-width="14" stroke-linejoin="round" fill="#FDF2CD"><ellipse cx="148" cy="260" rx="39" ry="32" transform="rotate(-5 148 260)"/><ellipse cx="358" cy="264" rx="40" ry="32" transform="rotate(4 358 264)"/></g></g>
+</svg>

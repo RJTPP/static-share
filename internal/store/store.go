@@ -148,9 +148,16 @@ func (s *Store) SetEnabled(id string, on bool) error {
 	return s.change(id, func(c *Site) { c.Enabled = on })
 }
 
-// SetGate changes or removes the gate. Everyone has to unlock the site again.
+// SetGate changes or removes the gate. Everyone has to unlock the site again, unless only the
+// sender's name is new.
 func (s *Store) SetGate(id string, gate *Gate) error {
-	return s.change(id, func(c *Site) { c.Gate, c.UnlockKey = gate, randomBytes(32) })
+	return s.change(id, func(c *Site) {
+		same := gate != nil && c.Gate != nil && gate.Prompt == c.Gate.Prompt && gate.AnswerHash == c.Gate.AnswerHash
+		c.Gate = gate
+		if !same {
+			c.UnlockKey = randomBytes(32)
+		}
+	})
 }
 
 // SetAlias gives the site an alias, or removes it when alias is empty. If another site has the

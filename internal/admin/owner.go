@@ -24,7 +24,7 @@ const (
 
 var (
 	errOwnerExists  = errors.New("admin: a password already exists")
-	errOwnerChanged = userError("Your password was just changed somewhere else. Log in again with the new one.")
+	errOwnerChanged = problem("password.changedElsewhere")
 )
 
 // owner is the one account. It is missing until the first visit. Deleting its file starts over.
@@ -117,14 +117,12 @@ func ForgetPassword(dataDir string) error {
 	return err
 }
 
-func checkNewPassword(password, again string) error {
+func checkNewPassword(password string) error {
 	switch n := utf8.RuneCountInString(password); {
 	case n < minPassword:
-		return userError("Use at least 8 characters. A few random words work well.")
+		return problem("password.short", "n", minPassword)
 	case n > maxPassword:
-		return userError("Use at most 200 characters.")
-	case password != again:
-		return userError("The two passwords are not the same.")
+		return problem("password.long", "n", maxPassword)
 	}
 	return nil
 }

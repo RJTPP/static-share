@@ -2,8 +2,8 @@ package admin
 
 import (
 	"cmp"
+	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"mime/multipart"
@@ -16,54 +16,33 @@ import (
 	"static-share/internal/check"
 	"static-share/internal/store"
 	"static-share/internal/web"
+	"static-share/internal/words"
 )
 
-const (
-	maxName  = 100
-	diskFull = userError("The server is almost out of disk space. Delete sites you no longer need, or ask whoever runs the server.")
-)
+const maxName = 100
 
-func (h *Handler) listPage(w http.ResponseWriter, r *http.Request) {
-	sites, err := h.sites.List()
+// receiveUpload takes the file of a new site. The owner can fill in the rest while it arrives, so
+// the details come when it is published.
+func (h *Handler) receiveUpload(w http.ResponseWriter, r *http.Request) {
+	form, up, err := h.receive(w, r)
+	if err == nil {
+		up.FileName = cleanName(form.Get("file-name"))
+		err = h.uploads.check(up)
+	}
 	if err != nil {
+		if up != nil {
+			h.uploads.remove(up.ID)
+		}
 		h.failed(w, r, err)
 		return
 	}
-	views := make([]siteView, len(sites))
-	for i, c := range sites {
-		views[i] = h.view(c)
+	var size int64
+	count := 0
+	if files, err := h.uploads.root.OpenRoot(up.files()); err == nil {
+		eachFile(files.FS(), func(_ string, n int64) { size += n; count++ })
+		files.Close()
 	}
-	h.render(w, 200, "list", h.notice(r).with("Sites", views).with("Waiting", h.uploads.waiting()))
-}
-
-func (h *Handler) newPage(w http.ResponseWriter, r *http.Request) {
-	h.render(w, 200, "new", h.newView())
-}
-
-func (h *Handler) newView() view {
-	return view{"MaxMB": h.cfg.MaxUpload >> 20, "Base": h.cfg.ShareURL.String() + "/s/", "Who": "anyone", "Question": ""}
-}
-
-func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
-	form, up, err := h.receive(w, r)
-	if err == nil {
-		up.Name, up.Alias = cleanName(form.Get("name")), cleanAlias(form.Get("alias"))
-		if up.Name == "" {
-			up.Name = cleanName(form.Get("file-name"))
-		}
-		err = h.aliasFree(up.Alias)
-	}
-	if err == nil {
-		up.Gate, err = readGate(form)
-	}
-	if err == nil {
-		err = h.checkUpload(w, r, up)
-	}
-	v := h.newView().with("Form", form).with("Question", form.Get("question"))
-	if who := form.Get("who"); who != "" {
-		v["Who"] = who
-	}
-	h.uploadFailed(w, r, up, err, "new", v)
+	reply(w, map[string]any{"id": up.ID, "name": up.FileName, "size": size, "count": count})
 }
 
 func (h *Handler) replace(w http.ResponseWriter, r *http.Request) {
@@ -75,25 +54,24 @@ func (h *Handler) replace(w http.ResponseWriter, r *http.Request) {
 	_, up, err := h.receive(w, r)
 	if err == nil {
 		up.SiteID, up.Name = site.ID, site.Name
-		err = h.checkUpload(w, r, up)
 	}
-	h.uploadFailed(w, r, up, err, "files", h.siteView(site))
+	h.checkUpload(w, r, up, err)
 }
 
 // receive reads the upload form. The file goes straight to disk.
 func (h *Handler) receive(w http.ResponseWriter, r *http.Request) (formValues, *upload, error) {
 	form := formValues{}
-	tooLarge := userError(fmt.Sprintf("This file is too large. The limit is %d MB.", h.cfg.MaxUpload>>20))
+	tooLarge := problem("upload.tooLarge", "mb", h.cfg.MaxUpload>>20)
 	if r.ContentLength > h.cfg.MaxUpload+1<<20 {
 		return form, nil, tooLarge
 	}
 	if !h.uploads.room(h.cfg.MaxUpload) {
-		return form, nil, diskFull
+		return form, nil, problem("error.diskFull")
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, h.cfg.MaxUpload+1<<20)
 	parts, err := r.MultipartReader()
 	if err != nil {
-		return form, nil, userError("Choose a file first.")
+		return form, nil, problem("upload.none")
 	}
 	up, err := h.uploads.begin()
 	if err != nil {
@@ -127,101 +105,97 @@ func (h *Handler) receive(w http.ResponseWriter, r *http.Request) (formValues, *
 	case errors.As(err, &limit):
 		err = tooLarge
 	case err == io.EOF && !got:
-		err = userError("Choose a file first.")
+		err = problem("upload.none")
 	case err == io.EOF && refused != "":
 		err = refused
 	case err == io.EOF:
 		err = nil
 	case errors.As(err, &own):
 	case errors.Is(err, io.ErrUnexpectedEOF):
-		err = userError("The upload was interrupted. Try again.")
+		err = problem("upload.interrupted")
 	}
 	return form, up, err
 }
 
-// checkUpload looks for problems. Without any, the files go live at once.
-func (h *Handler) checkUpload(w http.ResponseWriter, r *http.Request, up *upload) error {
-	if err := h.uploads.check(up); err != nil {
-		return err
+type formValues map[string][]string
+
+func (f formValues) Get(name string) string {
+	if v := f[name]; len(v) > 0 {
+		return v[0]
 	}
-	if len(up.Report.Problems) > 0 {
-		h.done(w, r, "/uploads/"+up.ID)
-		return nil
-	}
-	if up.Recheck {
-		h.uploads.remove(up.ID)
-		h.done(w, r, "/sites/"+up.SiteID+"?done=checked")
-		return nil
-	}
-	location, err := h.publish(up)
-	if err != nil {
-		return err
-	}
-	h.done(w, r, location)
-	return nil
+	return ""
 }
 
-// uploadFailed removes an upload that did not work and shows the form again.
-func (h *Handler) uploadFailed(w http.ResponseWriter, r *http.Request, up *upload, err error, page string, v view) {
+// checkUpload looks for problems. Without any, the files go live at once. It answers the request,
+// also when receiving the files already failed with err.
+func (h *Handler) checkUpload(w http.ResponseWriter, r *http.Request, up *upload, err error) {
 	if err == nil {
+		err = h.uploads.check(up)
+	}
+	switch {
+	case err != nil:
+	case len(up.Report.Problems) > 0:
+		reply(w, map[string]string{"upload": up.ID})
 		return
+	case up.Recheck:
+		h.uploads.remove(up.ID)
+		reply(w, nil)
+		return
+	default:
+		var site *store.Site
+		if site, err = h.publish(up); err == nil {
+			reply(w, map[string]any{"site": h.siteJSON(site)})
+			return
+		}
 	}
 	if up != nil {
 		h.uploads.remove(up.ID)
 	}
-	var own userError
-	if errors.As(err, &own) && !wantsJSON(r) {
-		h.render(w, http.StatusUnprocessableEntity, page, v.with("Error", own.Error()))
-		return
-	}
 	h.failed(w, r, err)
 }
 
-// publish moves the files into place and returns the page to show next.
-func (h *Handler) publish(up *upload) (string, error) {
+// publish moves the files into place.
+func (h *Handler) publish(up *upload) (*store.Site, error) {
 	if up.SiteID != "" {
-		_, err := h.sites.Replace(up.SiteID, up.files(), up.Version)
+		site, err := h.sites.Replace(up.SiteID, up.files(), up.Version)
 		if errors.Is(err, store.ErrChanged) {
 			h.uploads.remove(up.ID)
-			return "", userError("The site got new files after this check, so this fix was not published. Check the site again.")
+			return nil, problem("check.newer")
 		}
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		h.uploads.remove(up.ID)
 		h.icons.find(up.SiteID)
-		return "/sites/" + up.SiteID + "?done=replaced", nil
+		return site, nil
 	}
 	site, err := h.sites.Create(up.ID, up.Name, up.Gate, up.files())
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	h.uploads.remove(up.ID)
 	h.icons.find(site.ID)
 	if up.Alias != "" {
-		// The site is live by now, so a failure here must not look as if nothing happened.
+		// The site is live by now, so a failure here must not look as if nothing happened. The
+		// owner sees the link without the readable name.
 		if err := h.sites.SetAlias(site.ID, up.Alias, ""); err != nil {
 			slog.Warn("could not set an alias", "site", site.ID, "error", web.Cause(err))
-			return "/sites/" + site.ID + "?done=no-alias", nil
 		}
 	}
-	return "/sites/" + site.ID + "?done=created", nil
+	return h.sites.Get(site.ID)
 }
 
 // uploadAction runs one of the choices on the Check page. The lock keeps a double click from
 // publishing twice.
-func (h *Handler) uploadAction(w http.ResponseWriter, r *http.Request, action func(*upload) (string, error)) {
+func (h *Handler) uploadAction(w http.ResponseWriter, r *http.Request, action func(*upload) (any, error)) {
 	h.uploads.mu.Lock()
 	defer h.uploads.mu.Unlock()
 	up, err := h.uploads.get(r.PathValue("id"))
-	if errors.Is(err, store.ErrNotFound) {
-		h.done(w, r, "/")
+	if err != nil {
+		h.failed(w, r, err)
 		return
 	}
-	location := ""
-	if err == nil {
-		location, err = action(up)
-	}
+	out, err := action(up)
 	if errors.Is(err, store.ErrNotFound) { // the site was deleted while its new files waited
 		h.uploads.remove(up.ID)
 	}
@@ -229,57 +203,117 @@ func (h *Handler) uploadAction(w http.ResponseWriter, r *http.Request, action fu
 		h.failed(w, r, err)
 		return
 	}
-	h.done(w, r, location)
+	reply(w, out)
 }
 
-func (h *Handler) uploadPage(w http.ResponseWriter, r *http.Request) {
+// uploadJSON is what the Check page shows.
+type uploadJSON struct {
+	ID      string          `json:"id"`
+	SiteID  string          `json:"siteId,omitempty"`
+	Name    string          `json:"name"`
+	Letter  string          `json:"letter"`
+	Tone    int             `json:"tone"`
+	Fixed   bool            `json:"fixed"`
+	Changes []check.Change  `json:"changes"`
+	Changed int             `json:"changed"`
+	Fixable []check.Problem `json:"fixable"` // links that can be fixed for the owner
+	Script  []check.Problem `json:"script"`  // the same in JavaScript, where they cannot
+	Missing []check.Problem `json:"missing"`
+	More    bool            `json:"more"` // there are more than these
+	ForAI   string          `json:"forAI"`
+}
+
+func uploadView(up *upload) uploadJSON {
+	const shown = 50
+	v := uploadJSON{
+		ID: up.ID, SiteID: up.SiteID, Name: up.Name, Fixed: up.Fixed, Changed: up.Changed, ForAI: up.Report.ForAI(),
+		Changes: up.Changes[:min(len(up.Changes), shown)], More: up.Report.More > 0,
+		Fixable: []check.Problem{}, Script: []check.Problem{}, Missing: []check.Problem{},
+	}
+	v.Letter, v.Tone = tile(up.Name, up.owner())
+	for _, p := range up.Report.Problems {
+		list := &v.Script
+		switch {
+		case p.Kind == check.Missing:
+			list = &v.Missing
+		case p.Fixable:
+			list = &v.Fixable
+		}
+		if len(*list) == shown {
+			v.More = true
+			continue
+		}
+		*list = append(*list, p)
+	}
+	return v
+}
+
+func (h *Handler) showUpload(w http.ResponseWriter, r *http.Request) {
 	up, err := h.uploads.get(r.PathValue("id"))
 	if err != nil {
 		h.failed(w, r, err)
 		return
 	}
-	var fixable, script, missing []check.Problem
-	for _, p := range up.Report.Problems {
-		switch {
-		case p.Kind == check.Missing:
-			missing = append(missing, p)
-		case p.Fixable:
-			fixable = append(fixable, p)
-		default:
-			script = append(script, p)
-		}
-	}
-	const shown = 50
-	first := func(p []check.Problem) []check.Problem { return p[:min(len(p), shown)] }
-	letter, tone := tile(up.Name, cmp.Or(up.SiteID, up.ID))
-	h.render(w, 200, "check", view{
-		"Letter": letter, "Tone": tone,
-		"Upload": up, "Changes": up.Changes[:min(len(up.Changes), shown)], "More": len(up.Report.Problems) > 3*shown || up.Report.More > 0,
-		"Fixable": first(fixable), "Script": first(script), "Missing": first(missing),
-		"Shown": shown, "ForAI": up.Report.ForAI(),
-	})
+	reply(w, uploadView(up))
 }
 
 func (h *Handler) fixUpload(w http.ResponseWriter, r *http.Request) {
-	h.uploadAction(w, r, func(up *upload) (string, error) {
+	h.uploadAction(w, r, func(up *upload) (any, error) {
 		if !h.uploads.room(0) { // the fix needs a copy of the files
-			return "", diskFull
+			return nil, problem("error.diskFull")
 		}
-		return "/uploads/" + up.ID, h.uploads.fix(up)
+		err := h.uploads.fix(up)
+		return uploadView(up), err
 	})
 }
 
+// publishUpload puts an upload live. For a new site the request has its details. If the files have
+// problems, the owner sees them first.
 func (h *Handler) publishUpload(w http.ResponseWriter, r *http.Request) {
-	h.uploadAction(w, r, h.publish)
+	var in struct {
+		Name, Alias *string
+		Gate        json.RawMessage
+		Anyway      bool
+	}
+	if err := readJSON(w, r, &in); err != nil {
+		h.failed(w, r, err)
+		return
+	}
+	h.uploadAction(w, r, func(up *upload) (any, error) {
+		if up.SiteID == "" && in.Name != nil {
+			up.Name = cleanName(cmp.Or(strings.TrimSpace(*in.Name), up.FileName, words.T("new.unnamed")))
+			if in.Alias != nil {
+				up.Alias = cleanAlias(*in.Alias)
+			}
+			if err := h.aliasFree(up.Alias); err != nil {
+				return nil, err
+			}
+			var err error
+			if up.Gate, err = readGate(in.Gate, nil); err != nil {
+				return nil, err
+			}
+			if err := h.uploads.write(up); err != nil {
+				return nil, err
+			}
+		}
+		if up.Name == "" {
+			return nil, problem("error.unclear")
+		}
+		if len(up.Report.Problems) > 0 && !in.Anyway {
+			return map[string]string{"upload": up.ID}, nil
+		}
+		site, err := h.publish(up)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"site": h.siteJSON(site)}, nil
+	})
 }
 
-func (h *Handler) cancelUpload(w http.ResponseWriter, r *http.Request) {
-	h.uploadAction(w, r, func(up *upload) (string, error) {
+func (h *Handler) discardUpload(w http.ResponseWriter, r *http.Request) {
+	h.uploadAction(w, r, func(up *upload) (any, error) {
 		h.uploads.remove(up.ID)
-		if up.SiteID != "" {
-			return "/sites/" + up.SiteID + "?done=canceled", nil
-		}
-		return "/?done=canceled", nil
+		return nil, nil
 	})
 }
 
@@ -291,7 +325,7 @@ func (h *Handler) recheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.uploads.room(0) {
-		h.failed(w, r, diskFull)
+		h.failed(w, r, problem("error.diskFull"))
 		return
 	}
 	files, err := h.sites.Files(site)
@@ -305,117 +339,78 @@ func (h *Handler) recheck(w http.ResponseWriter, r *http.Request) {
 		up.SiteID, up.Name, up.Recheck, up.Version = site.ID, site.Name, true, site.Version
 		err = h.uploads.copyFiles(files, up.files())
 	}
-	if err == nil {
-		err = h.checkUpload(w, r, up)
-	}
-	h.uploadFailed(w, r, up, err, "files", h.siteView(site))
+	h.checkUpload(w, r, up, err)
 }
 
-func (h *Handler) siteView(c *store.Site) view {
-	who, question := "anyone", ""
-	if c.Gate != nil && c.Gate.Prompt == store.PasswordPrompt {
-		who = "password"
-	} else if c.Gate != nil {
-		who, question = "question", c.Gate.Prompt
-	}
-	return view{
-		"Site": h.view(c), "MaxMB": h.cfg.MaxUpload >> 20, "Base": h.cfg.ShareURL.String() + "/s/",
-		"Who": who, "Question": question,
-	}
-}
-
-func (h *Handler) sitePage(w http.ResponseWriter, r *http.Request) {
-	site, err := h.sites.Get(r.PathValue("id"))
-	if err != nil {
-		h.failed(w, r, err)
-		return
-	}
-	v := h.siteView(site)
-	for name, value := range h.notice(r) {
-		v[name] = value
-	}
-	h.render(w, 200, "site", v)
-}
-
-// siteSubPage shows one of the site's settings on a page of its own.
-func (h *Handler) siteSubPage(page string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		site, err := h.sites.Get(r.PathValue("id"))
-		if err != nil {
-			h.failed(w, r, err)
-			return
-		}
-		h.render(w, 200, page, h.siteView(site))
-	}
-}
-
-// changeSite saves one of the site's settings. Each has its own small form.
+// changeSite saves what the request holds: the name, the readable link, who can open the site, or
+// whether it is on.
 func (h *Handler) changeSite(w http.ResponseWriter, r *http.Request) {
-	id, form, page, done := r.PathValue("id"), h.form(w, r), "site", "saved"
-	extra := view{}
-	var err error
-	switch form.Get("change") {
-	case "name":
-		page = "name"
-		if name := cleanName(form.Get("name")); name == "" {
-			err = userError("Give the site a name. Only you see it.")
+	id := r.PathValue("id")
+	var in struct {
+		Name     *string
+		Alias    *string
+		MoveFrom string // the site that loses the alias, when the owner said so
+		Live     *bool
+		Gate     json.RawMessage
+	}
+	site, err := h.sites.Get(id)
+	if err == nil {
+		err = readJSON(w, r, &in)
+	}
+	if err == nil && in.Name != nil {
+		if name := cleanName(*in.Name); name == "" {
+			err = problem("name.needed")
 		} else {
 			err = h.sites.SetName(id, name)
 		}
-	case "alias":
-		page = "alias"
-		alias := cleanAlias(form.Get("alias"))
-		err = h.sites.SetAlias(id, alias, form.Get("move-from"))
+	}
+	if err == nil && in.Alias != nil {
+		alias := cleanAlias(*in.Alias)
+		err = h.sites.SetAlias(id, alias, in.MoveFrom)
 		var taken *store.AliasTakenError
 		if errors.As(err, &taken) {
-			extra = view{"MoveAlias": alias, "MoveFrom": taken.Site}
-			err = userError(fmt.Sprintf("Another site, “%s”, uses that readable link.", taken.Site.Name))
-		} else if errors.Is(err, store.ErrBadAlias) {
-			err = badAlias
-		}
-	case "gate":
-		page = "who"
-		var gate *store.Gate
-		if gate, err = readGate(form); err == nil {
-			done, err = "gate", h.sites.SetGate(id, gate)
-		}
-	case "on":
-		done, err = "on", h.sites.SetEnabled(id, true)
-	case "off":
-		done, err = "off", h.sites.SetEnabled(id, false)
-	default:
-		err = userError("Nothing was changed. Go back and try again.")
-	}
-	h.changed(w, r, id, page, done, extra, err)
-}
-
-// changed shows the site after a change, or the same page again with the error.
-func (h *Handler) changed(w http.ResponseWriter, r *http.Request, id, page, done string, extra view, err error) {
-	var own userError
-	if errors.As(err, &own) {
-		site, getErr := h.sites.Get(id)
-		if getErr != nil {
-			h.failed(w, r, getErr)
+			writeJSON(w, http.StatusConflict, map[string]any{
+				"error": problem("link.taken", "name", taken.Site.Name), "alias": alias,
+				"owner": map[string]string{"id": taken.Site.ID, "name": taken.Site.Name},
+			})
 			return
 		}
-		v := h.siteView(site).with("Error", own.Error())
-		for name, value := range extra {
-			v[name] = value
+		if errors.Is(err, store.ErrBadAlias) {
+			err = problem("link.bad")
 		}
-		h.render(w, http.StatusUnprocessableEntity, page, v)
-		return
+	}
+	if err == nil && in.Gate != nil {
+		var gate *store.Gate
+		if gate, err = readGate(in.Gate, site.Gate); err == nil {
+			err = h.sites.SetGate(id, gate)
+		}
+	}
+	if err == nil && in.Live != nil {
+		err = h.sites.SetEnabled(id, *in.Live)
+	}
+	h.replySite(w, r, id, err)
+}
+
+// replySite answers with the site after a change.
+func (h *Handler) replySite(w http.ResponseWriter, r *http.Request, id string, err error) {
+	var site *store.Site
+	if err == nil {
+		site, err = h.sites.Get(id)
 	}
 	if err != nil {
 		h.failed(w, r, err)
 		return
 	}
-	h.done(w, r, "/sites/"+id+"?done="+done)
+	reply(w, map[string]any{"site": h.siteJSON(site)})
 }
 
 func (h *Handler) newLink(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	_, err := h.sites.NewLink(id, h.form(w, r).Get("drop-alias") == "yes")
-	h.changed(w, r, id, "new-link", "new-link", nil, err)
+	var in struct{ DropAlias bool }
+	err := readJSON(w, r, &in)
+	if err == nil {
+		_, err = h.sites.NewLink(r.PathValue("id"), in.DropAlias)
+	}
+	h.replySite(w, r, r.PathValue("id"), err)
 }
 
 func (h *Handler) deleteSite(w http.ResponseWriter, r *http.Request) {
@@ -424,43 +419,60 @@ func (h *Handler) deleteSite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.icons.remove(r.PathValue("id"))
-	h.done(w, r, "/?done=deleted")
+	reply(w, nil)
 }
 
-// readGate reads the choice of who can open a site. It returns nil for anyone with the link.
-func readGate(form formValues) (*store.Gate, error) {
-	var prompt, answer string
-	switch form.Get("who") {
-	case "", "anyone":
+// readGate reads who can open a site. It returns nil for anyone with the link. Without a new
+// password or answer the one in old stays.
+func readGate(data []byte, old *store.Gate) (*store.Gate, error) {
+	if len(data) == 0 {
 		return nil, nil
+	}
+	var in *struct{ Kind, Question, Secret, From string }
+	if err := json.Unmarshal(data, &in); err != nil {
+		return nil, problem("error.unclear")
+	}
+	if in == nil {
+		return nil, nil
+	}
+	answer := auth.CleanAnswer(in.Secret)
+	gate := &store.Gate{From: cleanText(in.From, 60)}
+	needed := "gate.passwordNeeded"
+	switch in.Kind {
 	case "password":
-		prompt, answer = store.PasswordPrompt, auth.CleanAnswer(form.Get("password"))
-		if answer == "" {
-			return nil, userError("Type the password that visitors need.")
-		}
+		gate.Prompt = store.PasswordPrompt
 	case "question":
-		prompt, answer = cleanText(form.Get("question"), 200), auth.CleanAnswer(form.Get("answer"))
-		if prompt == "" || answer == "" {
-			return nil, userError("Type both the question and its answer.")
+		gate.Prompt, needed = cleanText(in.Question, 200), "gate.answerNeeded"
+		if gate.Prompt == "" {
+			return nil, problem("gate.questionNeeded")
+		}
+		if gate.Prompt == store.PasswordPrompt { // it would look like a password from here on
+			gate.Prompt += "?"
 		}
 	default:
-		return nil, userError("Choose who can open the site.")
+		return nil, problem("error.unclear")
 	}
-	if len([]rune(answer)) > 200 {
-		return nil, userError("Use at most 200 characters for the password or answer.")
+	wasPassword := old != nil && old.Prompt == store.PasswordPrompt
+	switch {
+	case answer == "" && old != nil && wasPassword == (in.Kind == "password"):
+		gate.AnswerHash = old.AnswerHash
+		return gate, nil
+	case answer == "":
+		return nil, problem(needed)
+	case len([]rune(answer)) > 200:
+		return nil, problem("gate.tooLong")
 	}
-	hash, err := auth.Hash(answer)
-	return &store.Gate{Prompt: prompt, AnswerHash: hash}, err
+	var err error
+	gate.AnswerHash, err = auth.Hash(answer)
+	return gate, err
 }
-
-const badAlias = userError("A readable link needs 3 to 40 letters (a to z), numbers or hyphens, and cannot start or end with a hyphen.")
 
 func (h *Handler) aliasFree(alias string) error {
 	if alias == "" {
 		return nil
 	}
 	if !store.ValidAlias(alias) {
-		return badAlias
+		return problem("link.bad")
 	}
 	site, err := h.sites.ByAlias(alias)
 	if errors.Is(err, store.ErrNotFound) {
@@ -469,7 +481,7 @@ func (h *Handler) aliasFree(alias string) error {
 	if err != nil {
 		return err
 	}
-	return userError(fmt.Sprintf("Another site, “%s”, uses that readable link. Choose another, or leave it empty and move it later from the site's page.", site.Name))
+	return problem("link.taken", "name", site.Name)
 }
 
 func cleanName(s string) string { return cleanText(s, maxName) }

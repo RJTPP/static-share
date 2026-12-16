@@ -1,9 +1,0 @@
-{{define "title"}}Who can open it{{end}}
-{{define "back"}}{{template "site-back" .}}{{end}}
-{{define "back-name"}}{{.Site.Name}}{{end}}
-{{define "body"}}<h1>Who can open it</h1>
-{{template "error" .}}
-<form class="grid gap-4" method="post" action="/sites/{{.Site.ID}}/settings"><input type="hidden" name="change" value="gate">
-<div class="panel p-5">{{template "who" .}}</div>
-{{if .Site.Gate}}<p class="hint px-5">Saving replaces the current {{if eq .Site.Gate.Prompt "Password"}}password{{else}}question and answer{{end}}. Everyone has to answer again.</p>{{end}}
-<button class="btn">Save</button></form>{{end}}

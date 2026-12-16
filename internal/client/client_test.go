@@ -35,8 +35,10 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close(); r.Close() })
-	share, _ := url.Parse("https://share.example.com")
-	return &fixture{t, s, New(&config.Config{ShareURL: share}, r)}
+	if _, err := s.ChangeSettings(func(c *store.Settings) { c.ShareURL = "https://share.example.com" }); err != nil {
+		t.Fatal(err)
+	}
+	return &fixture{t, s, New(&config.Config{}, r)}
 }
 
 func (s *fixture) stage(files map[string]string) string {
