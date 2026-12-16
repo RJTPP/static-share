@@ -277,7 +277,7 @@ A new page or layout gets a mockup before it is built.
 | `GET`, `POST /sites/:id/icon`, `GET /sites/:id/icons/:sum` | Icon |
 | `GET /sites/:id/qr` | The shapes of the QR code |
 | `GET /uploads/:id`, `POST /uploads/:id/fix`, `/publish`, `DELETE /uploads/:id` | Publish a new site, and the choices on the Check page |
-| `POST /drafts`, `PUT` and `DELETE /drafts/:id/files/*`, `POST /drafts/:id/publish` | The editor |
+| `POST /drafts`, `GET`, `PUT` and `DELETE /drafts/:id/files/*`, `POST /drafts/:id/check`, `/publish`, `DELETE /drafts/:id` | The editor |
 | `POST /groups`, `PATCH` and `DELETE /groups/:id`, `PUT /sites/:id/group` | Groups; put a site in one |
 | `GET`, `POST /templates`, `GET`, `PUT`, `DELETE /templates/:id`, `POST /templates/:id/copy` | Templates |
 
@@ -441,7 +441,7 @@ It lists at most 20 problems and 100 file names, with long lines shortened. It n
 
 "Paste your code" and "Edit files" are the same editor: a list of files, a text box and a preview of the whole site.
 
-- **A draft** is a copy of the site's files that the owner works on. A new site starts with a small page that works. Every change is saved to the draft, and the preview shows the draft.
+- **A draft** is a copy of the site's files that the owner works on. Files are only ever replaced, never changed in place, so the copy shares them with the site and takes no time or room. A new site starts with a small page that works. Every change is saved to the draft, and the preview shows the draft. Its pages get a few lines of script there, so that the preview stays at the same place when it loads again. They are not in the files.
 - **"Publish changes"** runs the check, then puts all of it live at once. A file that a page needs and that is not there is named; the owner can add it or publish anyway.
 - If the site got other files in the meantime, the draft is not published over them.
 - **Files** can be added, replaced and deleted, except `index.html`. The rules and limits for uploads apply. There is no renaming.

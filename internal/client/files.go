@@ -2,6 +2,7 @@ package client
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -47,6 +48,14 @@ func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, from served,
 	head.Set("Content-Type", contentType(found))
 	if from.version == "" {
 		head.Set("Cache-Control", "no-store")
+		if info, err := f.Stat(); err == nil && strings.HasPrefix(contentType(found), "text/html") && info.Size() <= maxFollowed {
+			page, err := io.ReadAll(f)
+			if err != nil {
+				slog.Error("could not read a draft", "site", from.id, "error", web.Cause(err))
+			}
+			w.Write(append(page, follower...))
+			return
+		}
 	} else {
 		head.Set("Cache-Control", "private, no-cache")
 		// A version's files never change, so the version identifies the content of each address.
@@ -54,6 +63,20 @@ func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, from served,
 	}
 	http.ServeContent(w, r, "", time.Time{}, f)
 }
+
+// follower is added to the pages of a draft. The preview loads again after each change, and this
+// keeps the owner at the same place. It also tells the editor which page is shown.
+const (
+	maxFollowed = 4 << 20
+	follower    = `<script>(() => {
+  const key = "at " + location.pathname;
+  const go = () => { try { scrollTo(0, sessionStorage.getItem(key) || 0); } catch {} };
+  go();
+  addEventListener("load", go);
+  addEventListener("scroll", () => { try { sessionStorage.setItem(key, scrollY); } catch {} }, { passive: true });
+  if (parent !== self) parent.postMessage({ page: location.pathname }, "*");
+})()</script>`
+)
 
 // missingIn answers for a file that is not in the site, with the site's own 404.html if it has one.
 func (h *Handler) missingIn(w http.ResponseWriter, files *os.Root) {

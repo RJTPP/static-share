@@ -93,6 +93,13 @@ func (h *Handler) routes() {
 	on("DELETE /api/groups/{id}", h.deleteGroup)
 
 	on("GET /api/uploads/{id}", h.showUpload)
+	on("POST /api/drafts", h.startDraft)
+	on("GET /api/drafts/{id}/files/{path...}", h.readDraftFile)
+	on("PUT /api/drafts/{id}/files/{path...}", h.writeDraftFile)
+	on("DELETE /api/drafts/{id}/files/{path...}", h.deleteDraftFile)
+	on("POST /api/drafts/{id}/check", h.checkDraft)
+	on("POST /api/drafts/{id}/publish", h.publishDraft)
+	on("DELETE /api/drafts/{id}", h.discardUpload)
 	on("POST /api/uploads/{id}/fix", h.fixUpload)
 	on("POST /api/uploads/{id}/publish", h.publishUpload)
 	on("DELETE /api/uploads/{id}", h.discardUpload)

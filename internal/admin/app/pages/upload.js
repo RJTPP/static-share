@@ -1,6 +1,6 @@
 // A new site from a file: the form, the problems that were found, and the moment it is live.
 
-import { $, fill, h } from "../html.js";
+import { $, fill, h, raw } from "../html.js";
 import { icon } from "../icons.js";
 import { t } from "../words.js";
 import { call, keep, refresh, site as find, state } from "../api.js";
@@ -9,7 +9,8 @@ import { stage } from "../stage.js";
 import { preview } from "../preview.js";
 import { cheer } from "../star.js";
 import { actions, busy, dialogs, field, forms, heading, inputs, keep as keepButton, message, refuse, shell, toast } from "../ui.js";
-import { route } from "../route.js";
+import { leaving, route } from "../route.js";
+import { paint } from "../code.js";
 import { gateFields, readGate } from "../gate.js";
 import { area, current, forget, prepare } from "../upload.js";
 import { aliasField, copyText, filesLive, linkBox } from "./site.js";
@@ -18,10 +19,19 @@ import { code } from "./qr.js";
 
 let queued = false; // "Create site" was pressed before the upload was done
 
+// waysPage offers the ways to make a site.
+export const waysPage = () => shell(h`<div class="stack l">${heading(t("new.title"))}<div class="start">
+<a class="way" href="/new/upload"><span class="box" aria-hidden="true">${icon("upload")}<i>index.html</i><i>style.css</i><i>photo.jpg</i></span><span class="btn">${t("new.uploadTitle")}</span><span class="dim">${t("new.uploadHint")}</span></a>
+<a class="way" href="/new/code"><span class="box snip" aria-hidden="true">${snippet}</span><span class="btn">${t("edit.paste")}</span><span class="dim">${t("new.codeHint")}</span></a>
+</div></div>`, { back: ["/", t("sites.title")] });
+
+const snippet = ["<h1>Hello</h1>", '<p class="new">', "  It’s me", "</p>"].map((line) => h`<code>${raw(paint("html", line).trimEnd())}</code>`);
+
 export function uploadPage() {
   queued = false;
   prepare("uploads", t("new.drop"), changed);
-  return shell(h`<form class="stack l" data-form="create" novalidate>${heading(t("new.title"))}
+  leaving.guard(() => false, () => forget());
+  return shell(h`<form class="stack l" data-form="create" novalidate>${heading(t("new.uploadTitle"))}
 <div class="duo"><div class="stack l">
 <section class="panel pad stack"><h2 class="sr">${t("new.file")}</h2><div id="upload">${area()}</div></section>
 <section class="panel pad stack"><h2 class="sr">${t("new.details")}</h2>
@@ -30,7 +40,7 @@ ${aliasField("alias", "")}</section>
 <section class="panel pad stack m"><h2>${t("gate.title")}</h2>${gateFields(null)}</section></div>
 <aside class="panel pad stack l aside wide-only" aria-label="${t("new.summary")}">${stage(h`<div id="page" class="canvas"></div>`, { shut: true, mood: "happy", id: "stage" })}
 <div id="summary">${summary()}</div></aside></div>
-<div class="foot"><p class="small dim why" id="why" role="status"></p><a class="btn bare" href="/">${t("app.cancel")}</a><button class="btn wait" id="create">${t("new.create")}</button></div></form>`, { back: ["/", t("sites.title")] });
+<div class="foot"><p class="small dim why" id="why" role="status"></p><a class="btn bare" href="/new">${t("app.cancel")}</a><button class="btn wait" id="create">${t("new.create")}</button></div></form>`, { back: ["/new", t("new.title")] });
 }
 
 const letterOf = (name) => (/[\p{L}\p{N}]/u.exec(name)?.[0] || "•").toUpperCase();

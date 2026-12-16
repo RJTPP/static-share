@@ -303,7 +303,7 @@ func TestFailedFix(t *testing.T) {
 	up := b.create("a.zip", zipOf(t, file{name: "index.html", text: `<img src="/a.png">`},
 		file{name: "index.html.tmp", text: "mine"}, file{name: "sub/b.html", text: `<img src="/a.png">`}, file{name: "a.png"}), `{"name":"A"}`).Upload
 	draft := filepath.Join(b.dir, "shares", "drafts", up)
-	if err := os.Chmod(filepath.Join(draft, "files", "a.png"), 0); err != nil {
+	if err := os.Chmod(filepath.Join(draft, "files", "sub", "b.html"), 0); err != nil {
 		t.Fatal(err)
 	}
 	b.says(b.ask("POST", "uploads/"+up+"/fix", ""), 500, "Nothing was changed")
@@ -311,7 +311,7 @@ func TestFailedFix(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(draft, "fixed")); !os.IsNotExist(err) {
 		t.Error("the stopped fix left files behind")
 	}
-	if err := os.Chmod(filepath.Join(draft, "files", "a.png"), 0o644); err != nil {
+	if err := os.Chmod(filepath.Join(draft, "files", "sub", "b.html"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if text, _ := os.ReadFile(filepath.Join(draft, "files", "index.html")); string(text) != `<img src="/a.png">` {

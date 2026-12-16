@@ -125,12 +125,7 @@ func (h *Handler) listFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer files.Close()
-	type file struct {
-		Path string `json:"path"`
-		Size int64  `json:"size"`
-	}
-	list := []file{}
-	err = eachFile(files.FS(), func(name string, size int64) { list = append(list, file{name, size}) })
+	list, err := listOf(files.FS())
 	if err != nil {
 		h.failed(w, r, err)
 		return

@@ -74,11 +74,11 @@ func TestDraftPreview(t *testing.T) {
 	}
 	write("one")
 	w := s.do("GET", settings.DraftPath(id, time.Now()))
-	if w.Body.String() != "one" || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("ETag") != "" {
+	if !strings.HasPrefix(w.Body.String(), "one<script>") || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("ETag") != "" {
 		t.Errorf("draft: %q, %v", w.Body, w.Header())
 	}
 	write("two")
-	if w := s.do("GET", settings.DraftPath(id, time.Now())); w.Body.String() != "two" {
+	if w := s.do("GET", settings.DraftPath(id, time.Now())); !strings.HasPrefix(w.Body.String(), "two<script>") {
 		t.Errorf("after a change: %q", w.Body)
 	}
 	if w := s.do("GET", settings.DraftPath(store.NewID(), time.Now())); w.Code != http.StatusNotFound {

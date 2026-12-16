@@ -31,7 +31,7 @@ export async function filesPage(id) {
     await route.draw({ stay: true });
     filesLive(answer.site);
   });
-  const row = (f) => h`<li>${icon(isPicture(f.path) ? "picture" : "file")}<span>${f.path}</span><span class="dim">${size(f.size)}</span></li>`;
+  const row = (f) => h`<li><a href="/sites/${id}/edit/${f.path.split("/").map(encodeURIComponent).join("/")}">${icon(isPicture(f.path) ? "picture" : "file")}<span>${f.path}</span><span class="dim">${size(f.size)}</span>${icon("next")}</a></li>`;
   return shell(h`<div class="stack l"><div class="stack t">${heading(t("files.title"))}<p class="dim">${t("app.files", { n: files.length })}, ${size(site.size)}</p></div>
 <div class="duo"><section class="panel clip"><div class="pad row between wrap"><h2 class="sr">${t("files.current")}</h2><div class="row t fa"><button class="btn soft sm" data-do="recheck" data-id="${id}">${icon("search")}${t("files.check")}</button><a class="btn soft sm" href="/api/sites/${id}/download" download>${icon("download")}${t("files.download")}</a></div></div>
 <ul class="rows files top-line">${files.slice(0, first).map(row)}</ul>

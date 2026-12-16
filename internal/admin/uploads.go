@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -34,6 +35,7 @@ type upload struct {
 	ID        string         `json:"-"`                // also the id of the new site, if it becomes one
 	SiteID    string         `json:"siteId,omitempty"` // empty for a new site
 	Recheck   bool           `json:"recheck,omitempty"`
+	Draft     bool           `json:"draft,omitempty"`   // made in the editor
 	Version   string         `json:"version,omitempty"` // what a recheck copied
 	Name      string         `json:"name"`
 	FileName  string         `json:"fileName,omitempty"` // the name to suggest
@@ -99,7 +101,8 @@ func (u *uploads) receive(up *upload, r io.Reader, fileName string) error {
 	return u.root.Remove(temp)
 }
 
-// copyFiles copies a site's files to dir, a new folder.
+// copyFiles copies a site's files to dir, a new folder. Files are never changed in place, only
+// replaced, so the copy can share them with the site and takes no time or room.
 func (u *uploads) copyFiles(files *os.Root, dir string) error {
 	if err := u.root.Mkdir(dir, 0o755); err != nil {
 		return err
@@ -113,7 +116,13 @@ func (u *uploads) copyFiles(files *os.Root, dir string) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		f, err := files.Open(name)
+		if err := into.MkdirAll(path.Dir(name), 0o755); err != nil {
+			return err
+		}
+		if err := u.link(files, name, into); err == nil {
+			return nil
+		}
+		f, err := files.Open(name) // a disk without such links
 		if err != nil {
 			return err
 		}
@@ -121,6 +130,20 @@ func (u *uploads) copyFiles(files *os.Root, dir string) error {
 		_, err = save(into, name, f, maxUnpacked)
 		return err
 	})
+}
+
+// link gives a file a second name in another folder. Both folders are inside the data folder.
+func (u *uploads) link(from *os.Root, name string, to *os.Root) error {
+	inside := func(root *os.Root) (string, error) { return filepath.Rel(u.root.Name(), root.Name()) }
+	old, err := inside(from)
+	if err != nil {
+		return err
+	}
+	target, err := inside(to)
+	if err != nil {
+		return err
+	}
+	return u.root.Link(path.Join(filepath.ToSlash(old), name), path.Join(filepath.ToSlash(target), name))
 }
 
 // check looks for problems and keeps the result.

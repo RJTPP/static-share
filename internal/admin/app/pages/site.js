@@ -57,8 +57,10 @@ ${group(opens(id, "delete", "delete", t("site.delete"), "", true))}
 </div></div>`, { back: ["/", t("sites.title")], right: menuButton(site, h`data-full="yes"`) });
 }
 
-// again shows the page that the owner is on with what is true now.
+// again shows the page that the owner is on with what is true now. A page where something is being
+// made stays as it is: an "Undo" from before can still be pressed there.
 export async function again(focus) {
+  if ($("form.compose, [data-form=create]")) return;
   if ($("#list")) relist();
   else await route.draw({ stay: true });
   if (focus) $(focus)?.focus({ preventScroll: true });

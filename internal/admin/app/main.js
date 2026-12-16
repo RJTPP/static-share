@@ -11,7 +11,8 @@ import * as start from "./pages/start.js";
 import { sitesPage } from "./pages/sites.js";
 import { sitePage } from "./pages/site.js";
 import { filesPage } from "./pages/files.js";
-import { checkPage, livePage, uploadPage } from "./pages/upload.js";
+import { checkPage, livePage, uploadPage, waysPage } from "./pages/upload.js";
+import { codePage, editPage } from "./pages/editor.js";
 import { settingsPage } from "./pages/settings.js";
 import { leaving, route } from "./route.js";
 
@@ -22,7 +23,10 @@ const pages = [
   [/^\/sites\/([0-9a-f]{16})$/, sitePage],
   [/^\/sites\/([0-9a-f]{16})\/files$/, filesPage],
   [/^\/sites\/([0-9a-f]{16})\/live$/, livePage],
-  [/^\/new$/, uploadPage],
+  [/^\/sites\/([0-9a-f]{16})\/edit(?:\/(.+))?$/, editPage],
+  [/^\/new$/, waysPage],
+  [/^\/new\/upload$/, uploadPage],
+  [/^\/new\/code$/, codePage],
   [/^\/check\/([0-9a-f]{16})$/, checkPage],
   [/^\/settings$/, settingsPage],
 ];

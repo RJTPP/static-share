@@ -16,15 +16,23 @@ export const route = {
   },
 };
 
-// leaving guards a page with unsaved work. Such a page sets unsaved to a function that says
-// whether there is any, and text to the words of the question.
+// leaving guards a page that holds something. unsaved says whether there is anything to lose, and
+// end is called when the owner leaves.
 const none = () => false;
+let end = () => {};
 let to = "/";
 
 export const leaving = {
   unsaved: none,
-  clear() { leaving.unsaved = none; },
-  guard(unsaved) { leaving.unsaved = unsaved; },
+  guard(unsaved, then = () => {}) {
+    leaving.unsaved = unsaved;
+    end = then;
+  },
+  clear() {
+    const then = end;
+    leaving.guard(none);
+    then();
+  },
   // ask returns true when the owner has to decide first.
   ask(path) {
     if (!leaving.unsaved()) {

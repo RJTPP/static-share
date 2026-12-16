@@ -27,9 +27,10 @@ export function forget(used = false) {
   current = null;
 }
 
-export const drop = (id, input, words, hint, more) => h`<div class="drop" data-drop><span class="blob">${icon("upload")}</span>
-<b><span class="pc">${words} <u>${t("new.choose")}</u></span><span class="ph-t"><u>${t("new.chooseAlone")}</u></span></b><span class="help">${hint}</span>
-<input type="file" id="${id}" data-in="${input}" aria-label="${t("new.chooseAlone")}" ${more}></div>`;
+// drop is an area that takes files. many says whether it takes more than one.
+export const drop = (id, input, words, hint, more, many = false) => h`<div class="drop" data-drop><span class="blob">${icon("upload")}</span>
+<b><span class="pc">${words} <u>${t(many ? "edit.chooseMany" : "new.choose")}</u></span><span class="ph-t"><u>${t(many ? "edit.chooseManyAlone" : "new.chooseAlone")}</u></span></b><span class="help">${hint}</span>
+<input type="file" id="${id}" data-in="${input}" aria-label="${t(many ? "edit.chooseManyAlone" : "new.chooseAlone")}" ${more}></div>`;
 
 export function area() {
   if (!current) return drop("file", "file", text, t("new.limit", { mb: state.maxUploadMB }), h`accept=".zip,.html,.htm"`);

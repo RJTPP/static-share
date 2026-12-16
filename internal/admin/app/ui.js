@@ -101,7 +101,7 @@ export async function busy(button, work, handle) {
   const free = () => {
     button.disabled = false;
     button.removeAttribute("aria-busy");
-    button.replaceChildren(...before);
+    if ($(".spin", button)) button.replaceChildren(...before); // unless the work gave it other words
   };
   try {
     await work();
