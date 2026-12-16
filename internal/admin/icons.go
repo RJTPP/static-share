@@ -242,6 +242,8 @@ type iconJSON struct {
 type imageJSON struct {
 	URL  string `json:"url"`
 	Fill bool   `json:"fill"` // a full picture, not a logo that needs a tile behind it
+	// Go cannot look into a WebP, so the browser decides about one with see-through parts.
+	Unsure bool `json:"unsure,omitempty"`
 }
 
 func (h *Handler) iconJSON(id string) iconJSON {
@@ -249,7 +251,7 @@ func (h *Handler) iconJSON(id string) iconJSON {
 		if f == nil {
 			return nil
 		}
-		return &imageJSON{URL: "/api/sites/" + id + "/icons/" + f.Sum, Fill: f.Fill}
+		return &imageJSON{URL: "/api/sites/" + id + "/icons/" + f.Sum, Fill: f.Fill, Unsure: f.Type == "image/webp" && !f.Fill}
 	}
 	s := h.icons.get(id)
 	return iconJSON{Choice: cmp.Or(s.Choice, "site"), Found: image(s.Found), Own: image(s.Own)}

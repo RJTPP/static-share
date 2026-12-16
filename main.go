@@ -82,7 +82,7 @@ func runAdmin() error {
 	}
 	go func() {
 		for range time.Tick(time.Hour) {
-			handler.ClearUploads()
+			handler.Tidy()
 		}
 	}()
 	return web.Serve(&http.Server{

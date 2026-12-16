@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -35,8 +34,8 @@ type Handler struct {
 	sizes   sizes
 	mux     *http.ServeMux
 
-	mu    sync.Mutex
-	share *url.URL // the share address; nil until the owner has set it
+	mu       sync.Mutex
+	settings store.Settings // as they were last saved
 }
 
 // New makes the owner's side of the app.
@@ -80,6 +79,8 @@ func (h *Handler) routes() {
 	on("GET /api/sites/{id}/files", h.listFiles)
 	on("POST /api/sites/{id}/files", h.replace)
 	on("POST /api/sites/{id}/check", h.recheck)
+	on("POST /api/sites/{id}/undo", h.undo)
+	on("GET /api/sites/{id}/download", h.download)
 	on("GET /api/sites/{id}/qr", h.qrCodes)
 	on("POST /api/sites/{id}/icon", h.changeIcon)
 	on("GET /api/sites/{id}/icons/{sum}", h.iconImage)
@@ -98,8 +99,14 @@ func (h *Handler) routes() {
 	on("/", func(w http.ResponseWriter, r *http.Request) { h.failed(w, r, store.ErrNotFound) })
 }
 
-// ClearUploads removes uploads that waited too long. Call it now and then.
-func (h *Handler) ClearUploads() { h.uploads.clear(false) }
+// Tidy removes uploads that waited too long and files that are only kept for an undo. Call it now
+// and then.
+func (h *Handler) Tidy() {
+	h.uploads.clear(false)
+	if err := h.sites.Tidy(time.Now()); err != nil {
+		slog.Error("could not tidy up the sites", "error", web.Cause(err))
+	}
+}
 
 // open lists the few addresses that work without a login.
 var open = map[string]bool{"/api/session": true, "/api/setup": true, "/api/login": true}

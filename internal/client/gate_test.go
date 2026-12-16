@@ -165,3 +165,40 @@ func TestUnlockAddress(t *testing.T) {
 		t.Errorf("unknown site: %d", w.Code)
 	}
 }
+
+// TestGatePageWords checks what a visitor is told before and after too many tries.
+func TestGatePageWords(t *testing.T) {
+	s := newFixture(t)
+	site := s.site(map[string]string{"index.html": "secret home"})
+	gate := gateOf(t, "Where <b>did</b> we meet?", "here")
+	gate.From = "Mira <i>"
+	if err := s.store.SetGate(site.ID, gate); err != nil {
+		t.Fatal(err)
+	}
+	page := s.do("GET", "/s/"+site.Token+"/").Body.String()
+	for _, want := range []string{"Mira &lt;i&gt; sent you a private page", "Where &lt;b&gt;did&lt;/b&gt; we meet?", "Your answer"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page does not say %q", want)
+		}
+	}
+	for _, secret := range []string{"secret home", "Private name", "scrypt"} {
+		if strings.Contains(page, secret) {
+			t.Errorf("the page shows %q", secret)
+		}
+	}
+	gate.From, gate.Prompt = "", store.PasswordPrompt
+	if err := s.store.SetGate(site.ID, gate); err != nil {
+		t.Fatal(err)
+	}
+	page = s.do("GET", "/s/"+site.Token+"/").Body.String()
+	if strings.Contains(page, "sent you") || !strings.Contains(page, "This page is private") || !strings.Contains(page, `type="password"`) {
+		t.Error("the page for a password is not right")
+	}
+	site, _ = s.store.Get(site.ID)
+	for range 11 {
+		page = s.answer(site, "wrong", "192.0.2.1").Body.String()
+	}
+	if !strings.Contains(page, "Too many tries") || strings.Contains(page, "<input") {
+		t.Error("after too many tries there is still a field")
+	}
+}

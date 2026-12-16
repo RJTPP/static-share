@@ -6,6 +6,7 @@ import { t } from "../words.js";
 import { call, state } from "../api.js";
 import { move, star } from "../star.js";
 import { actions, bare, busy, cancel, dialogs, field, forms, heading, inputs, message, openDialog, refuse, sayLater, toast } from "../ui.js";
+import { reach } from "../reach.js";
 import { route } from "../route.js";
 
 // door is a small form with the star on top, which closes its eyes while a password is typed.
@@ -95,28 +96,6 @@ const typed = () => {
   return value && !value.includes("://") ? `https://${value}` : value;
 };
 
-// reach asks a page that can do nothing else whether an address answers: yes, other or no.
-function reach(url) {
-  return new Promise((resolve) => {
-    const frame = document.createElement("iframe");
-    frame.hidden = true;
-    frame.src = "/reach";
-    const end = (found) => {
-      removeEventListener("message", hear);
-      clearTimeout(limit);
-      frame.remove();
-      resolve(found);
-    };
-    const hear = (e) => {
-      if (e.source !== frame.contentWindow) return;
-      if (e.data.reach === "ready") frame.contentWindow.postMessage({ url }, "*");
-      else end(["yes", "other"].includes(e.data.found) ? e.data.found : "no");
-    };
-    const limit = setTimeout(end, 18000, "no");
-    addEventListener("message", hear);
-    document.body.append(frame);
-  });
-}
 // wrong says what is the matter with an address, before anybody is asked about it.
 function wrong(url) {
   try {

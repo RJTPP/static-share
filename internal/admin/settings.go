@@ -29,20 +29,35 @@ func (h *Handler) firstSettings() error {
 	if err != nil {
 		return err
 	}
-	h.setShare(s.Share())
+	h.keepSettings(s)
 	return nil
 }
 
 func (h *Handler) shareURL() *url.URL {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.share
+	return h.settings.Share()
 }
 
-func (h *Handler) setShare(u *url.URL) {
+func (h *Handler) keepSettings(s *store.Settings) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.share = u
+	h.settings = *s
+}
+
+// previewURL is where the owner sees a site without its gate, or a draft of one. It is empty before
+// the share address is set.
+func (h *Handler) previewURL(id string, draft bool) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	u := h.settings.Share()
+	if u == nil {
+		return ""
+	}
+	if draft {
+		return u.String() + h.settings.DraftPath(id, time.Now())
+	}
+	return u.String() + h.settings.PreviewPath(id, time.Now())
 }
 
 // readShareURL checks an address for the sites.
@@ -92,6 +107,6 @@ func (h *Handler) changeSettings(w http.ResponseWriter, r *http.Request) {
 		h.failed(w, r, err)
 		return
 	}
-	h.setShare(s.Share())
+	h.keepSettings(s)
 	h.state(w, r)
 }

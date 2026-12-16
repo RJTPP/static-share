@@ -286,7 +286,7 @@ func TestUploadsAreCleared(t *testing.T) {
 	if err := b.h.uploads.write(up); err != nil {
 		t.Fatal(err)
 	}
-	b.h.ClearUploads()
+	b.h.Tidy()
 	if b.drafts() != 2 {
 		t.Errorf("%d uploads left, want the fresh one and the unfinished one", b.drafts())
 	}
@@ -359,4 +359,43 @@ func TestTile(t *testing.T) {
 			t.Errorf("%q: %q, %d", name, letter, tone)
 		}
 	}
+}
+
+func TestUndoReplace(t *testing.T) {
+	b := loggedIn(t)
+	site := b.create("a.zip", withIcon(t, 64), `{"name":"One"}`).Site
+	var a siteAnswer
+	b.answer(b.form("sites/"+site.ID+"/files", "file", "a.html", []byte("second")), &a)
+	if a.Site.Icon.Found != nil || a.Site.Version == site.Version {
+		t.Errorf("site = %+v", a.Site)
+	}
+	b.says(b.ask("POST", "sites/"+site.ID+"/undo", `{"version":"`+site.Version+`"}`), 422, "too late")
+	b.answer(b.ask("POST", "sites/"+site.ID+"/undo", `{"version":"`+a.Site.Version+`"}`), &a)
+	if b.file(site.ID, "index.html") != "x" || a.Site.Icon.Found == nil || a.Site.Version != site.Version || a.Site.Count != 2 {
+		t.Errorf("after the undo: %+v", a.Site)
+	}
+}
+
+func TestDownload(t *testing.T) {
+	b := loggedIn(t)
+	id := b.create("a.zip", zipOf(t, file{name: "index.html", text: "home"}, file{name: "pics/caf\u00e9.txt", text: "photo"}), `{"name":"Mum\u2019s \"60th\" / party"}`).Site.ID
+	w := b.get("/api/sites/" + id + "/download")
+	if got, want := w.Header().Get("Content-Disposition"), `attachment; filename="Mum_s -60th- - party.zip"; filename*=UTF-8''Mum%E2%80%99s%20-60th-%20-%20party.zip`; w.Code != 200 || got != want {
+		t.Errorf("%d, %s", w.Code, got)
+	}
+	// The ZIP can be uploaded again as it is.
+	again := b.create("again.zip", w.Body.Bytes(), `{"name":"Again"}`).Site
+	if again.Count != 2 || b.file(again.ID, "pics/caf\u00e9.txt") != "photo" {
+		t.Errorf("site = %+v", again)
+	}
+	b.says(b.get("/api/sites/0000000000000000/download"), 404)
+}
+
+func TestPreviewAddresses(t *testing.T) {
+	b := loggedIn(t)
+	site := b.site("One")
+	if !strings.HasPrefix(site.Preview, "https://share.example.com/p/site-"+site.ID+".") {
+		t.Errorf("preview = %q", site.Preview)
+	}
+	b.says(b.form("uploads", "file", "a.html", []byte("x")), 200, `"preview":"https://share.example.com/p/draft-`)
 }

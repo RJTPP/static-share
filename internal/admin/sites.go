@@ -1,13 +1,16 @@
 package admin
 
 import (
+	"archive/zip"
 	"cmp"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"path"
 	"strings"
 	"unicode"
@@ -42,7 +45,7 @@ func (h *Handler) receiveUpload(w http.ResponseWriter, r *http.Request) {
 		eachFile(files.FS(), func(_ string, n int64) { size += n; count++ })
 		files.Close()
 	}
-	reply(w, map[string]any{"id": up.ID, "name": up.FileName, "size": size, "count": count})
+	reply(w, map[string]any{"id": up.ID, "name": up.FileName, "size": size, "count": count, "preview": h.previewURL(up.ID, true)})
 }
 
 func (h *Handler) replace(w http.ResponseWriter, r *http.Request) {
@@ -340,6 +343,63 @@ func (h *Handler) recheck(w http.ResponseWriter, r *http.Request) {
 		err = h.uploads.copyFiles(files, up.files())
 	}
 	h.checkUpload(w, r, up, err)
+}
+
+// undo goes back to the files from before the last change.
+func (h *Handler) undo(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Version string }
+	id := r.PathValue("id")
+	err := readJSON(w, r, &in)
+	if err == nil {
+		_, err = h.sites.Undo(id, in.Version)
+	}
+	if errors.Is(err, store.ErrChanged) {
+		err = problem("files.tooLate")
+	}
+	if err == nil {
+		h.icons.find(id)
+	}
+	h.replySite(w, r, id, err)
+}
+
+// download sends the site's files as a ZIP.
+func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
+	site, err := h.sites.Get(r.PathValue("id"))
+	if err != nil {
+		h.failed(w, r, err)
+		return
+	}
+	files, err := h.sites.Files(site)
+	if err != nil {
+		h.failed(w, r, err)
+		return
+	}
+	defer files.Close()
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", attachment(site.Name+".zip"))
+	archive := zip.NewWriter(w)
+	if err := errors.Join(archive.AddFS(files.FS()), archive.Close()); err != nil {
+		slog.Error("could not send a site's files", "site", site.ID, "error", web.Cause(err))
+		panic(http.ErrAbortHandler) // so the browser does not keep half a file
+	}
+}
+
+// attachment names a download. A name can hold characters that are not allowed in a header or in a
+// file name.
+func attachment(name string) string {
+	name = strings.Map(func(r rune) rune {
+		if strings.ContainsRune(`\/:*?"<>|`, r) || unicode.IsControl(r) {
+			return '-'
+		}
+		return r
+	}, name)
+	plain := strings.Map(func(r rune) rune {
+		if r > '~' {
+			return '_'
+		}
+		return r
+	}, name)
+	return fmt.Sprintf(`attachment; filename="%s"; filename*=UTF-8''%s`, plain, strings.ReplaceAll(url.QueryEscape(name), "+", "%20"))
 }
 
 // changeSite saves what the request holds: the name, the readable link, who can open the site, or

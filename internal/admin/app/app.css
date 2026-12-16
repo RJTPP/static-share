@@ -1179,6 +1179,7 @@ main > .stack > .foot { margin-top: auto; }
   .holder .peek { width: 128px; margin-left: -58px; bottom: calc(100% - 25px); }
 }
 .scr iframe { pointer-events: none; }
+.scr .fr > iframe { height: auto; }
 .whole iframe { display: block; width: 100%; height: 100dvh; border: 0; }
 .device.pc { width: 100%; }
 .device.pc .canvas { height: auto; aspect-ratio: 16/11; }
@@ -1275,6 +1276,7 @@ main > .stack > .foot { margin-top: auto; }
   transition: width .2s;
   transform-origin: 50% 100%;
 }
+.fr { position: relative; container: none; backface-visibility: hidden; }
 @media(prefers-reduced-motion:reduce) {
   .duck .s-body, .s-body, .s-zzz path { animation: none!important; }
 }
@@ -1460,6 +1462,7 @@ summary.line.top-line { grid-template-columns: 1fr auto; }
   font-weight: 600;
   font-size: 15px;
 }
+.sketch { height: 100%; background: #f4f7fd; color: #23264a; padding: 9cqi 10cqi; text-align: left; }
 .sketch b {
   display: block;
   font-size: 9cqi;
@@ -1471,9 +1474,6 @@ summary.line.top-line { grid-template-columns: 1fr auto; }
 .sketch i { display: block; height: 3cqi; border-radius: 2cqi; background: #d5e0f5; margin-top: 4cqi; width: 92%; }
 .sketch i:nth-of-type(2) { width: 78%; }
 .sketch i:nth-of-type(3) { width: 85%; }
-.scr .canvas.sketch > * { height: auto; }
-.scr .canvas.sketch i { height: 3cqi; }
-.canvas.sketch { container: none; }
 .scr {
   position: relative;
   aspect-ratio: 16/10;
@@ -1484,9 +1484,21 @@ summary.line.top-line { grid-template-columns: 1fr auto; }
   isolation: isolate;
   container: scr/inline-size;
 }
+#page { container: none; }
+#page .canvas { height: 100%; }
+.fr iframe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 0;
+  transform-origin: 0 0;
+  background: #fff;
+  opacity: 0;
+  transition: opacity .35s ease-out;
+}
+.fr iframe.on { opacity: 1; }
 #login-note:empty, #alias-taken:empty, #icon-m:empty { display: none; }
 .tabs { grid-template-columns: none; grid-auto-columns: 1fr; grid-auto-flow: column; }
-.sketch { background: #f4f7fd; color: #23264a; padding: 9cqi 10cqi; text-align: left; }
 .foot {
   background: var(--panel);
   border-top: 0;

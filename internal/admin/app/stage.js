@@ -3,10 +3,6 @@
 import { h } from "./html.js";
 import { star } from "./star.js";
 
-// drawing stands for a site when its real page cannot be shown.
-export const drawing = (name) =>
-  h`<div class="canvas sketch"><b>${name}</b><i></i><i></i><i></i></div>`;
-
 const sparkles = [["#f8e3a3", -3, 22, 17], ["#f8d0da", -9, 52, 13], ["#dfd4f5", 101, 16, 18], ["#c8dcf8", 104, 46, 13],
   ["#fcdcc0", 9, -11, 14], ["#d6dcfa", 72, -13, 17], ["#f8e3a3", 91, -5, 10], ["#fcdcc0", -6, 78, 12]];
 

@@ -5,6 +5,7 @@ import { icon } from "../icons.js";
 import { size, t } from "../words.js";
 import { call, keep, site as find } from "../api.js";
 import { actions, busy, heading, shell, toast } from "../ui.js";
+import { filesLive } from "./site.js";
 import { route } from "../route.js";
 import { area, forget, prepare } from "../upload.js";
 import { refresh } from "../api.js";
@@ -28,11 +29,11 @@ export async function filesPage(id) {
     }
     keep(answer.site);
     await route.draw({ stay: true });
-    toast(t("files.live"));
+    filesLive(answer.site);
   });
   const row = (f) => h`<li>${icon(isPicture(f.path) ? "picture" : "file")}<span>${f.path}</span><span class="dim">${size(f.size)}</span></li>`;
   return shell(h`<div class="stack l"><div class="stack t">${heading(t("files.title"))}<p class="dim">${t("app.files", { n: files.length })}, ${size(site.size)}</p></div>
-<div class="duo"><section class="panel clip"><div class="pad row between wrap"><h2 class="sr">${t("files.current")}</h2><div class="row t fa"><button class="btn soft sm" data-do="recheck" data-id="${id}">${icon("search")}${t("files.check")}</button></div></div>
+<div class="duo"><section class="panel clip"><div class="pad row between wrap"><h2 class="sr">${t("files.current")}</h2><div class="row t fa"><button class="btn soft sm" data-do="recheck" data-id="${id}">${icon("search")}${t("files.check")}</button><a class="btn soft sm" href="/api/sites/${id}/download" download>${icon("download")}${t("files.download")}</a></div></div>
 <ul class="rows files top-line">${files.slice(0, first).map(row)}</ul>
 ${files.length > first && h`<details><summary class="line top-line">${t("files.showAll")}${icon("next")}</summary><ul class="rows files top-line">${files.slice(first).map(row)}</ul></details>`}</section>
 <section class="panel pad stack"><div class="stack t"><h2>${t("files.replace")}</h2><p class="dim">${t("files.replaceText")}</p></div><div id="upload">${area()}</div></section></div></div>`, { back: [`/sites/${id}`, site.name] });

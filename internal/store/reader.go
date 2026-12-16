@@ -5,6 +5,7 @@
 //	shares/sites/<id>/site.json
 //	shares/sites/<id>/files/<version>/
 //	shares/settings.json
+//	shares/drafts/<id>/files/        an upload or a change that is not live yet
 //
 // site.json is the source of truth. The links and aliases folders are only an index.
 package store
@@ -30,6 +31,7 @@ type Site struct {
 	Alias     string    `json:"alias,omitempty"`
 	Enabled   bool      `json:"enabled"`
 	Version   string    `json:"version"`
+	Previous  string    `json:"previous,omitempty"` // the files before, kept for a while to go back to
 	Gate      *Gate     `json:"gate"`
 	UnlockKey []byte    `json:"unlockKey"` // signs unlock cookies; replaced to end them
 	CreatedAt time.Time `json:"createdAt"`
@@ -125,6 +127,15 @@ func (r *Reader) Files(c *Site) (*os.Root, error) {
 		return nil, ErrNotFound
 	}
 	root, err := r.root.OpenRoot(r.path("sites", c.ID, "files", c.Version))
+	return root, notFound(err)
+}
+
+// Draft opens the files of an upload that is not live yet.
+func (r *Reader) Draft(id string) (*os.Root, error) {
+	if !idPattern.MatchString(id) {
+		return nil, ErrNotFound
+	}
+	root, err := r.root.OpenRoot(r.path("drafts", id, "files"))
 	return root, notFound(err)
 }
 

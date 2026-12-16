@@ -111,8 +111,12 @@ func (s *Store) Create(id, name string, gate *Gate, dir string) (*Site, error) {
 	return c, nil
 }
 
-// Replace swaps the site's files for those in dir, a path inside Root. The link stays. With a
-// version, it returns ErrChanged when the site's files are not that version any more.
+// keepPrevious is how long the files before the last change are kept.
+const keepPrevious = 24 * time.Hour
+
+// Replace swaps the site's files for those in dir, a path inside Root. The link stays, and the files
+// before are kept for a while. With a version, it returns ErrChanged when the site's files are not
+// that version any more.
 func (s *Store) Replace(id, dir, version string) (*Site, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -124,9 +128,9 @@ func (s *Store) Replace(id, dir, version string) (*Site, error) {
 	if version != "" && c.Version != version {
 		return nil, ErrChanged
 	}
-	old := c.Version
+	oldest := c.Previous
 	c.UpdatedAt = time.Now().UTC().Truncate(time.Second)
-	c.Version = newVersion(c.UpdatedAt)
+	c.Previous, c.Version = c.Version, newVersion(c.UpdatedAt)
 	if err := s.moveFiles(c, dir); err != nil {
 		return nil, err
 	}
@@ -134,8 +138,57 @@ func (s *Store) Replace(id, dir, version string) (*Site, error) {
 		s.giveBack(c, dir)
 		return nil, err
 	}
-	s.remove("sites", id, "files", old)
+	if oldest != "" {
+		s.remove("sites", id, "files", oldest)
+	}
 	return c, nil
+}
+
+// Undo goes back to the files before the last change. version is the one to undo. It returns
+// ErrChanged when the site has other files by now, or when the ones before are gone.
+func (s *Store) Undo(id, version string) (*Site, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	c, err := s.Get(id)
+	if err != nil {
+		return nil, err
+	}
+	if c.Version != version || c.Previous == "" {
+		return nil, ErrChanged
+	}
+	if _, err := s.root.Stat(s.path("sites", id, "files", c.Previous)); err != nil {
+		return nil, ErrChanged
+	}
+	c.Version, c.Previous = c.Previous, ""
+	c.UpdatedAt = time.Now().UTC().Truncate(time.Second)
+	if err := s.write(c); err != nil {
+		return nil, err
+	}
+	s.remove("sites", id, "files", version)
+	return c, nil
+}
+
+// Tidy removes the files before a change once it is too late to go back. Call it now and then.
+func (s *Store) Tidy(now time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ids, err := s.names("sites")
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		c, getErr := s.Get(id)
+		if getErr != nil || c.Previous == "" || now.Sub(c.UpdatedAt) < keepPrevious {
+			continue
+		}
+		old := c.Previous
+		c.Previous = ""
+		if err = errors.Join(err, s.write(c)); err == nil {
+			s.remove("sites", id, "files", old)
+		}
+	}
+	return err
 }
 
 // SetName changes the owner's label.
@@ -323,7 +376,7 @@ func (s *Store) sweep() error {
 			return err
 		}
 		for _, v := range versions {
-			if v != c.Version {
+			if v != c.Version && v != c.Previous {
 				s.remove("sites", id, "files", v)
 			}
 		}

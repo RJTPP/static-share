@@ -133,7 +133,7 @@
   "menu": {
     "open": "Open its page",
     "qr": "QR code",
-    "files": "Files",
+    "files": "Files and download",
     "who": "Who can open it",
     "turnOff": "Turn link off",
     "turnOn": "Turn link on",
@@ -163,7 +163,10 @@
     "replace": "Replace all files",
     "replaceText": "The link stays the same.",
     "drop": "Drop a new version here, or",
-    "live": "New files are live"
+    "live": "New files are live",
+    "download": "Download ZIP",
+    "tooLate": "It is too late to undo this.",
+    "undone": "Back to the version before"
   },
   "new": {
     "title": "Upload a site",

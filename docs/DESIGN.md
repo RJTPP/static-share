@@ -291,8 +291,9 @@ Every address except `/session`, `/setup` and `/login` needs the login. An error
 | **Your own image** | PNG, JPG, WebP or SVG, up to 2 MB. It stays when the files are replaced |
 | **Letter** | The first letter of the name. Also used when the site has no usable icon |
 
-- Home screen icons come first, because they are large and made for a tile. WebP works, with see-through parts too. Pictures under 48 pixels or over 8 million are not used, nor damaged files.
+- Home screen icons come first, because they are large and made for a tile. Pictures under 48 pixels or over 8 million are not used, nor damaged files.
 - A full picture fills the tile. A logo, which has see-through corners, sits on the tile's pastel with space around it.
+- Go cannot look into a WebP. For one with see-through parts the browser looks at its corners, to tell a full picture from a logo.
 - The browser draws a chosen photo again at a small size before it is sent, so a phone's photo works and its location is not uploaded.
 - The state holds the version of the files that were searched. If the app stops between new files and their icon, the next start looks again.
 - Images are kept in `data/admin/icons/`, which the client cannot see. They are served with a policy that lets nothing in them run.
@@ -321,6 +322,7 @@ https://share.example.com/p/<what>.<until>.<signature>/
 - The client serves it with the same code as a real visit, including root links. What works there works for visitors.
 - It is another address than the admin, so the browser keeps the two apart. The frame is also not allowed to move the owner's tab to another page.
 - It is never counted as an open.
+- A site that is being uploaded is shown as soon as its file has arrived, before it is live.
 - If the share address does not answer, the laptop shows a drawing.
 
 **A template that is being filled in or written** exists only in the browser, and has to follow the typing. It is shown in `/frame`:
@@ -622,7 +624,6 @@ It adds to the built-in login and gate; it does not replace them. A site can use
 | ZIP files | Standard library `archive/zip` | Reads entry by entry, so limits apply during extraction |
 | Hashing | `golang.org/x/crypto/scrypt` | Maintained by the Go team |
 | Checking files | `golang.org/x/net/html` and a small CSS lexer, `tdewolff/parse` | Both give the original text of each piece, so a fix changes only the links |
-| WebP icons | `golang.org/x/image/webp` | Maintained by the Go team |
 | QR codes | `rsc.io/qr` | Small, and makes the code without any outside service |
 | Data | JSON files | Section 9.2 |
 

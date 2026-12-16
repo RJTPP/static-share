@@ -4,7 +4,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 )
 
 func open(t *testing.T, dir string) *Store {
@@ -76,8 +78,96 @@ func TestReplaceKeepsTheLink(t *testing.T) {
 	if got := content(t, s, c.Token); got != "second" {
 		t.Errorf("content = %q", got)
 	}
-	if versions, _ := s.names("sites", c.ID, "files"); len(versions) != 1 {
-		t.Errorf("old files were kept: %v", versions)
+	if n := versions(t, s, c.ID); n != 2 {
+		t.Errorf("%d versions are kept, want the new files and the ones before", n)
+	}
+
+}
+
+// versions counts the sets of files that a site has on disk.
+func versions(t *testing.T, s *Store, id string) int {
+	t.Helper()
+	names, err := s.names("sites", id, "files")
+	must(t, err)
+	return len(names)
+}
+
+func TestUndo(t *testing.T) {
+	s := open(t, t.TempDir())
+	c := create(t, s, "one")
+	if _, err := s.Undo(c.ID, c.Version); !errors.Is(err, ErrChanged) {
+		t.Errorf("a new site has nothing to go back to: %v", err)
+	}
+	two, err := s.Replace(c.ID, stage(t, s, "two"), "")
+	must(t, err)
+	three, err := s.Replace(c.ID, stage(t, s, "three"), "")
+	must(t, err)
+	if n := versions(t, s, c.ID); n != 2 {
+		t.Errorf("%d versions are kept, want this one and the one before", n)
+	}
+	if _, err := s.Undo(c.ID, two.Version); !errors.Is(err, ErrChanged) {
+		t.Errorf("undoing an older change: %v", err)
+	}
+	_, err = s.Undo(c.ID, three.Version)
+	must(t, err)
+	if got := content(t, s, c.Token); got != "two" || versions(t, s, c.ID) != 1 {
+		t.Errorf("after the undo: %q, %d versions", got, versions(t, s, c.ID))
+	}
+	if _, err := s.Undo(c.ID, two.Version); !errors.Is(err, ErrChanged) {
+		t.Errorf("a second undo: %v", err)
+	}
+}
+
+func TestTidy(t *testing.T) {
+	dir := t.TempDir()
+	s := open(t, dir)
+	c := create(t, s, "one")
+	two, err := s.Replace(c.ID, stage(t, s, "two"), "")
+	must(t, err)
+	must(t, s.Tidy(time.Now()))
+	s = open(t, dir) // a restart keeps it as well
+	if versions(t, s, c.ID) != 2 {
+		t.Error("the files before were removed too early")
+	}
+	must(t, s.Tidy(time.Now().Add(keepPrevious+time.Minute)))
+	if versions(t, s, c.ID) != 1 || content(t, s, c.Token) != "two" {
+		t.Error("the files before were kept too long, or the current ones are gone")
+	}
+	if _, err := s.Undo(c.ID, two.Version); !errors.Is(err, ErrChanged) {
+		t.Errorf("undo after a day: %v", err)
+	}
+}
+
+func TestPreviewAddress(t *testing.T) {
+	s := open(t, t.TempDir())
+	c, err := s.ChangeSettings(func(*Settings) {})
+	must(t, err)
+	id, now := NewID(), time.Date(2026, 12, 16, 15, 0, 0, 0, time.UTC)
+	name := func(path string) string { return strings.Trim(strings.TrimPrefix(path, "/p/"), "/") }
+	site, draft := name(c.PreviewPath(id, now)), name(c.DraftPath(id, now))
+	if got, isDraft, err := c.Preview(site, now); got != id || isDraft || err != nil {
+		t.Errorf("site: %q %v %v", got, isDraft, err)
+	}
+	if got, isDraft, err := c.Preview(draft, now); got != id || !isDraft || err != nil {
+		t.Errorf("draft: %q %v %v", got, isDraft, err)
+	}
+	if c.PreviewPath(id, now.Add(8*time.Hour)) != c.PreviewPath(id, now) {
+		t.Error("the address changes during the day")
+	}
+	_, rest, _ := strings.Cut(site, ".")
+	for what, bad := range map[string]string{
+		"another site": "site-" + NewID() + "." + rest, "a draft with a site's signature": "draft-" + id + "." + rest,
+		"no signature": "site-" + id, "empty": "", "a later end": strings.Replace(site, ".1", ".2", 1),
+	} {
+		if _, _, err := c.Preview(bad, now); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+	if _, _, err := c.Preview(site, now.Add(49*time.Hour)); !errors.Is(err, ErrNotFound) {
+		t.Errorf("after two days: %v", err)
+	}
+	if _, _, err := (&Settings{}).Preview(site, now); !errors.Is(err, ErrNotFound) {
+		t.Errorf("without a key: %v", err)
 	}
 }
 

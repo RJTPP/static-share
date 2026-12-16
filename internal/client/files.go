@@ -13,41 +13,45 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"static-share/internal/store"
 	"static-share/internal/web"
 )
 
-// serveFile sends one file of the site. name is the decoded path after /s/<token>/.
-func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, site *store.Site, name string) {
-	files, err := h.sites.Files(site)
-	if err != nil {
-		slog.Error("could not open a site's files", "site", site.ID, "error", web.Cause(err))
-		h.unavailable(w, nil)
-		return
-	}
-	defer files.Close()
+// served is a site, or a draft of one, at an address.
+type served struct {
+	files   *os.Root
+	base    string // its address, such as /s/<token>/
+	id      string // for the log
+	version string // empty when the files can change
+}
 
+// serveFile sends one file. name is the decoded path after the base.
+func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, from served, name string) {
+	files := from.files
 	f, found, err := find(files, name)
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
-			slog.Error("could not open a file", "site", site.ID, "error", web.Cause(err))
+			slog.Error("could not open a file", "site", from.id, "error", web.Cause(err))
 		}
 		h.missingIn(w, files)
 		return
 	}
 	defer f.Close()
 	if found == "" { // a folder without its final slash
-		_, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.EscapedPath(), "/s/"), "/")
-		redirect(w, r, site.Token, rest+"/")
+		parts := strings.SplitN(r.URL.EscapedPath(), "/", 4)
+		redirect(w, r, from.base, parts[len(parts)-1]+"/")
 		return
 	}
 
 	head := w.Header()
 	web.PrivateHeaders(head)
-	head.Set("Cache-Control", "private, no-cache")
 	head.Set("Content-Type", contentType(found))
-	// A version's files never change, so the version identifies the content of each address.
-	head.Set("ETag", `"`+site.Version+`"`)
+	if from.version == "" {
+		head.Set("Cache-Control", "no-store")
+	} else {
+		head.Set("Cache-Control", "private, no-cache")
+		// A version's files never change, so the version identifies the content of each address.
+		head.Set("ETag", `"`+from.version+`"`)
+	}
 	http.ServeContent(w, r, "", time.Time{}, f)
 }
 

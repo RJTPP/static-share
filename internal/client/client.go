@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -43,6 +44,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		web.ServeFont(w)
 	case strings.HasPrefix(r.URL.Path, "/s/"):
 		h.site(w, r)
+	case strings.HasPrefix(r.URL.Path, "/p/"):
+		h.preview(w, r)
 	case strings.HasPrefix(r.URL.Path, "/unlock/"):
 		h.unlock(w, r)
 	default:
@@ -72,7 +75,7 @@ func (h *Handler) site(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if forward {
-		redirect(w, r, site.Token, (&url.URL{Path: file}).EscapedPath())
+		redirect(w, r, "/s/"+site.Token+"/", (&url.URL{Path: file}).EscapedPath())
 		return
 	}
 	if !h.unlocked(r, site) {
@@ -84,7 +87,51 @@ func (h *Handler) site(w http.ResponseWriter, r *http.Request) {
 		h.missing(w)
 		return
 	}
-	h.serveFile(w, r, site, file)
+	files, err := h.sites.Files(site)
+	if err != nil {
+		slog.Error("could not open a site's files", "site", site.ID, "error", web.Cause(err))
+		h.unavailable(w, nil)
+		return
+	}
+	defer files.Close()
+	h.serveFile(w, r, served{files, "/s/" + site.Token + "/", site.ID, site.Version}, file)
+}
+
+// preview handles /p/<what>/..., which shows the owner a site or a draft without its gate. It is the
+// same code that serves visitors, so what works here works for them.
+func (h *Handler) preview(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		http.Error(w, "Method not allowed.", http.StatusMethodNotAllowed)
+		return
+	}
+	name, file, slash := strings.Cut(strings.TrimPrefix(r.URL.Path, "/p/"), "/")
+	settings, err := h.sites.Settings()
+	if err != nil {
+		h.unavailable(w, err)
+		return
+	}
+	id, draft, err := settings.Preview(name, time.Now())
+	if err != nil || !slash || r.Header.Get("Service-Worker") == "script" {
+		h.unavailable(w, err)
+		return
+	}
+	from := served{base: "/p/" + name + "/", id: id}
+	if draft {
+		from.files, err = h.sites.Draft(id)
+	} else {
+		var site *store.Site
+		if site, err = h.sites.Get(id); err == nil {
+			from.version = site.Version
+			from.files, err = h.sites.Files(site)
+		}
+	}
+	if err != nil {
+		h.unavailable(w, err)
+		return
+	}
+	defer from.files.Close()
+	h.serveFile(w, r, from, file)
 }
 
 // rootLink handles links such as /style.css, which miss the site's folder. The page that asked
@@ -94,9 +141,9 @@ func (h *Handler) rootLink(w http.ResponseWriter, r *http.Request) {
 	share := h.share()
 	if err == nil && share != nil && (r.Method == http.MethodGet || r.Method == http.MethodHead) &&
 		from.Scheme == share.Scheme && strings.EqualFold(from.Host, share.Host) {
-		path, inSite := strings.CutPrefix(from.Path, "/s/")
-		if token, _, _ := strings.Cut(path, "/"); inSite && store.ValidToken(token) {
-			redirect(w, r, token, strings.TrimPrefix(r.URL.EscapedPath(), "/"))
+		path := strings.SplitN(from.Path, "/", 4) // "", "s", the token, the rest
+		if len(path) == 4 && (path[1] == "s" && store.ValidToken(path[2]) || path[1] == "p" && previewName.MatchString(path[2])) {
+			redirect(w, r, "/"+path[1]+"/"+path[2]+"/", strings.TrimPrefix(r.URL.EscapedPath(), "/"))
 			return
 		}
 	}
@@ -113,10 +160,12 @@ func (h *Handler) share() *url.URL {
 	return s.Share()
 }
 
-// redirect sends the visitor to a path inside a site. It must not be stored: an alias can move,
-// and two sites can both ask for /style.css.
-func redirect(w http.ResponseWriter, r *http.Request, token, escapedPath string) {
-	to := "/s/" + token + "/" + escapedPath
+var previewName = regexp.MustCompile(`^[a-z]+-[0-9a-f]{16}\.[0-9]+\.[A-Za-z0-9_-]+$`)
+
+// redirect sends the visitor to a path inside a site, whose own address is base. It must not be
+// stored: an alias can move, and two sites can both ask for /style.css.
+func redirect(w http.ResponseWriter, r *http.Request, base, escapedPath string) {
+	to := base + escapedPath
 	if r.URL.RawQuery != "" {
 		to += "?" + r.URL.RawQuery
 	}

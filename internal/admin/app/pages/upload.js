@@ -5,13 +5,14 @@ import { icon } from "../icons.js";
 import { t } from "../words.js";
 import { call, keep, refresh, site as find, state } from "../api.js";
 import { tile } from "../tile.js";
-import { drawing, stage } from "../stage.js";
+import { stage } from "../stage.js";
+import { preview } from "../preview.js";
 import { cheer } from "../star.js";
 import { actions, busy, dialogs, field, forms, heading, inputs, keep as keepButton, message, refuse, shell, toast } from "../ui.js";
 import { route } from "../route.js";
 import { gateFields, readGate } from "../gate.js";
 import { area, current, forget, prepare } from "../upload.js";
-import { aliasField, copyText, linkBox } from "./site.js";
+import { aliasField, copyText, filesLive, linkBox } from "./site.js";
 import { who } from "./sites.js";
 import { code } from "./qr.js";
 
@@ -27,7 +28,7 @@ export function uploadPage() {
 ${field("name", t("name.title"), { max: 100, help: t("new.onlyYou"), more: h`placeholder="${t("new.example")}" data-in="newName"` })}
 ${aliasField("alias", "")}</section>
 <section class="panel pad stack m"><h2>${t("gate.title")}</h2>${gateFields(null)}</section></div>
-<aside class="panel pad stack l aside wide-only" aria-label="${t("new.summary")}">${stage(h`<div class="canvas sketch" id="sketch"></div>`, { shut: true, mood: "happy", id: "stage" })}
+<aside class="panel pad stack l aside wide-only" aria-label="${t("new.summary")}">${stage(h`<div id="page" class="canvas"></div>`, { shut: true, mood: "happy", id: "stage" })}
 <div id="summary">${summary()}</div></aside></div>
 <div class="foot"><p class="small dim why" id="why" role="status"></p><a class="btn bare" href="/">${t("app.cancel")}</a><button class="btn wait" id="create">${t("new.create")}</button></div></form>`, { back: ["/", t("sites.title")] });
 }
@@ -40,7 +41,6 @@ function summary() {
 inputs.newName = () => {
   message("name", "");
   fill($("#summary"), summary());
-  fill($("#sketch"), h`<b>${$("#name").value.trim() || t("new.yourSite")}</b><i></i><i></i><i></i>`);
 };
 
 // changed follows the upload: the curtains open when it is there, and a waiting form goes on.
@@ -52,6 +52,7 @@ function changed(upload) {
   if (ready && place.classList.contains("shut")) {
     if (!$("#name").value) $("#name").value = nice(upload.done.name);
     inputs.newName();
+    fill($("#page"), preview(upload.done.preview, upload.done.name)); // not live yet, but real
     cheer();
   }
   place.classList.toggle("shut", !ready);
@@ -140,7 +141,7 @@ actions.publishUpload = (button) => busy(button, async () => {
   keep(site);
   if (shown.siteId) {
     await route.go(`/sites/${site.id}`, { replace: true });
-    toast(t("files.live"));
+    filesLive(site);
   } else {
     await route.go(`/sites/${site.id}/live`, { replace: true });
   }
@@ -163,7 +164,7 @@ export async function livePage(id) {
   const site = find(id);
   if (!site) return undefined;
   const codes = await call("GET", `sites/${id}/qr`);
-  return shell(h`<div class="live-p"><div class="stack l center">${stage(drawing(site.name), { party: true, opening: true, mood: "happy" })}${heading(t("live.title", { name: site.name }))}</div>
+  return shell(h`<div class="live-p"><div class="stack l center">${stage(preview(site.preview, site.name), { party: true, opening: true, mood: "happy" })}${heading(t("live.title", { name: site.name }))}</div>
 <section class="panel pad stack l"><div class="qr-sm">${code(site, codes.marked, site.icon.found ? "site" : "app")}</div>${linkBox(site, true)}</section>
 <ul class="panel rows clip"><li><button class="line one" data-do="dialog" data-name="gate" data-id="${id}">${icon("lock")}<span>${t("gate.title")}</span><em>${who(site)}</em>${icon("next")}</button></li>
 <li><a class="line one" href="/sites/${id}">${icon("sites")}<span>${t("live.manage")}</span><em></em>${icon("next")}</a></li></ul></div>`, { back: ["/", t("sites.title")] });

@@ -5,7 +5,8 @@ import { icon } from "../icons.js";
 import { size, t } from "../words.js";
 import { call, change, refresh, site as find, state } from "../api.js";
 import { tile } from "../tile.js";
-import { drawing, stage } from "../stage.js";
+import { stage } from "../stage.js";
+import { drawing, preview } from "../preview.js";
 import { cheer } from "../star.js";
 import { actions, busy, cancel, closeDialog, closeMenu, dialogs, field, heading, inputs, item, keep, openMenu, refuse, shell, ticked, toast } from "../ui.js";
 import { route } from "../route.js";
@@ -43,7 +44,7 @@ export function sitePage(id) {
   const big = sleepy;
   sleepy = false;
   return shell(h`<div class="site"><section class="panel hero">
-${stage(drawing(site.name), { shut: asleep, mood: asleep && "asleep", big, id: "stage" })}
+${stage(asleep ? h`<div class="canvas">${drawing(site.name)}</div>` : preview(site.preview, site.name), { shut: asleep, mood: asleep && "asleep", big, id: "stage" })}
 <div class="who">${tile(site)}<div class="stack t">${heading(site.name)}</div></div>
 ${site.live ? linkBox(site) : h`<p class="dim">${t("site.offText")}</p>`}
 <div class="live"><label for="live">${t(site.live ? "sites.live" : "sites.off")}</label><input class="sw" type="checkbox" role="switch" id="live" ${site.live && "checked"} data-in="live" data-id="${id}"></div>
@@ -70,6 +71,15 @@ const save = (id, what, text) => async () => {
   await again(`[data-do=siteMenu][data-id="${id}"]`);
   toast(text);
 };
+
+/* new files */
+
+// filesLive says that new files are live, and offers the ones before.
+export const filesLive = (site) => toast(t("files.live"), () => attempt((async () => {
+  await change("POST", `sites/${site.id}/undo`, { version: site.version });
+  await again();
+  toast(t("files.undone"));
+})()));
 
 /* turning on and off */
 
