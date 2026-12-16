@@ -26,7 +26,7 @@ type made struct{ root *os.Root }
 
 const (
 	madeDir = "admin/made"
-	maxMade = 8 << 20
+	maxMade = 16 << 20 // the text of a template, the answers, and what JSON adds
 )
 
 func (m made) file(site, version string) string { return path.Join(madeDir, site, version+".json") }
@@ -37,18 +37,28 @@ func (m made) has(c *store.Site) bool {
 	return err == nil
 }
 
-// take moves what is known about a draft to the site it became, and forgets older versions.
-func (m made) take(draft string, c *store.Site) {
-	dir := path.Join(madeDir, c.ID)
-	err := m.root.MkdirAll(dir, 0o700)
-	if err == nil {
-		err = m.root.Rename(draftMade(draft), m.file(c.ID, c.Version))
+// take copies what is known about a draft to the version of the site that it is about to become. It
+// comes before that version is live, so a site from a template never goes without its answers.
+func (m made) take(draft string) func(*store.Site) error {
+	return func(c *store.Site) error {
+		b, err := m.root.ReadFile(draftMade(draft))
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil // not from a template
+		}
+		if err == nil {
+			err = m.root.MkdirAll(path.Join(madeDir, c.ID), 0o700)
+		}
+		if err == nil {
+			err = store.WriteFile(m.root, m.file(c.ID, c.Version), b)
+		}
+		return err
 	}
-	if errors.Is(err, fs.ErrNotExist) {
-		err = nil // not from a template
-	}
-	if err = errors.Join(err, m.keep(c)); err != nil {
-		slog.Error("could not keep a site's answers", "site", c.ID, "error", web.Cause(err))
+}
+
+// forget removes the answers of older versions once a new one is live.
+func (m made) forget(c *store.Site) {
+	if err := m.keep(c); err != nil {
+		slog.Error("could not remove old answers", "site", c.ID, "error", web.Cause(err))
 	}
 }
 

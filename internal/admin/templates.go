@@ -27,7 +27,7 @@ import (
 const (
 	templatesDir    = "admin/templates"
 	maxTemplate     = 20 << 20 // with its pictures
-	maxTemplateText = 2 << 20  // what the editor sends
+	maxTemplateText = 2 << 20  // all that is not a picture
 	maxTemplateName = 60
 )
 
@@ -36,14 +36,21 @@ const (
 //
 //	admin/templates/<id>/template.json, index.html, style.css, page.js, pictures
 //	admin/templates/.new-<id>/            a new version that is not saved yet
+//	admin/templates/.old-<id>/            the one before, while a change is being saved
 type ownTemplates struct {
 	root *os.Root
 	mu   sync.Mutex
 }
 
-const pendingTemplate = ".new-"
+const (
+	pendingTemplate = ".new-"
+	backupTemplate  = ".old-" // the template before a change, until the new one is in place
+)
 
-var templateID = regexp.MustCompile(`^[0-9a-f]{16}$`)
+var (
+	templateID = regexp.MustCompile(`^[0-9a-f]{16}$`)
+	plainName  = regexp.MustCompile(`^[\w-][\w.-]*(/[\w-][\w.-]*)*$`)
+)
 
 // ownTemplate is a template of the owner's with the names of its pictures.
 type ownTemplate struct {
@@ -159,6 +166,14 @@ func (o *ownTemplates) tidy(starting bool) {
 	defer o.mu.Unlock()
 	entries, _ := fs.ReadDir(o.root.FS(), templatesDir)
 	for _, e := range entries {
+		if id, isBackup := strings.CutPrefix(e.Name(), backupTemplate); isBackup {
+			if _, err := o.root.Stat(path.Join(templatesDir, id)); errors.Is(err, fs.ErrNotExist) { // the change did not finish
+				if err := o.root.Rename(path.Join(templatesDir, e.Name()), path.Join(templatesDir, id)); err != nil {
+					slog.Error("could not bring back a template", "template", id, "error", web.Cause(err))
+				}
+				continue
+			}
+		}
 		info, err := e.Info()
 		if strings.HasPrefix(e.Name(), ".") && (starting || err == nil && time.Since(info.ModTime()) > uploadLife) {
 			if err := o.root.RemoveAll(path.Join(templatesDir, e.Name())); err != nil {
@@ -196,6 +211,7 @@ func checkTemplate(info *templateInfo) error {
 		Questions []struct {
 			Key, Label, Type, Item string
 			Max                    float64
+			Sample                 any
 			Cols                   []struct{ Key, Label, Type string }
 			Options                [][2]string
 		}
@@ -218,12 +234,43 @@ func checkTemplate(info *templateInfo) error {
 			case q.Type == "choice" && len(q.Options) == 0:
 				return problem("template.badChoice", "key", q.Key)
 			}
+			if rows, ok := q.Sample.([]any); ok && slices.ContainsFunc(rows, func(row any) bool { _, ok := row.(map[string]any); return !ok }) {
+				return problem("template.badRows", "key", q.Key)
+			}
 			for _, c := range q.Cols {
 				if c.Key == "" || !questionTypes[c.Type] || c.Type == "rows" || c.Type == "choice" {
 					return problem("template.badRows", "key", q.Key)
 				}
 			}
 		}
+	}
+	return nil
+}
+
+var marks = regexp.MustCompile(`\{\{([#^/])([\w.]+)\}\}`)
+
+// checkMarks makes sure that every part of a text that is shown only sometimes is closed. Filling in
+// a long text with open parts would keep the browser busy for a long time.
+func checkMarks(text string) error {
+	var open []string
+	for _, m := range marks.FindAllStringSubmatch(text, -1) {
+		kind, name := m[1], m[2]
+		switch {
+		case kind != "/" && slices.Contains(open, name):
+			return problem("template.notClosed", "name", name)
+		case kind != "/":
+			open = append(open, name)
+		case len(open) == 0 || open[len(open)-1] != name:
+			return problem("template.notOpen", "name", name)
+		default:
+			open = open[:len(open)-1]
+		}
+		if len(open) > 10 {
+			return problem("template.noFit")
+		}
+	}
+	if len(open) > 0 {
+		return problem("template.notClosed", "name", open[len(open)-1])
 	}
 	return nil
 }
@@ -260,7 +307,13 @@ func (h *Handler) listTemplates(w http.ResponseWriter, r *http.Request) {
 	for _, t := range templates.Builtin {
 		all = append(all, t)
 	}
-	reply(w, map[string]any{"shared": templates.Shared, "templates": all})
+	drawings := []string{}
+	if entries, err := fs.ReadDir(templates.Samples, "."); err == nil {
+		for _, e := range entries {
+			drawings = append(drawings, "samples/"+e.Name())
+		}
+	}
+	reply(w, map[string]any{"shared": templates.Shared, "templates": all, "drawings": drawings})
 }
 
 // addTemplate takes the ZIP of a template. With ?pending it waits until the editor saves it.
@@ -347,12 +400,16 @@ func (h *Handler) unpackTemplate(temp, name, dir string) error {
 		return err
 	}
 	defer files.Close()
-	var total int64
+	var total, text int64
 	count := 0
 	var odd string
 	if err := eachFile(files.FS(), func(name string, size int64) {
 		total, count = total+size, count+1
-		if size > maxTemplateText && !isPicture(name) || name == "added" {
+		if !isPicture(name) {
+			text += size
+		}
+		// Other files are published under their names, so a name is kept to what is the same in an address.
+		if name == "added" || !isPicture(name) && !plainName.MatchString(name) {
 			odd = name
 		}
 	}); err != nil {
@@ -361,6 +418,8 @@ func (h *Handler) unpackTemplate(temp, name, dir string) error {
 	switch {
 	case total > maxTemplate || count > 200:
 		return problem("upload.tooLarge", "mb", maxTemplate>>20)
+	case text > maxTemplateText:
+		return problem("template.tooLong")
 	case odd != "":
 		return problem("template.badFile", "file", odd)
 	}
@@ -373,6 +432,16 @@ func (h *Handler) unpackTemplate(temp, name, dir string) error {
 		return problem("template.badInfo")
 	}
 	if err := checkTemplate(&info); err != nil {
+		return err
+	}
+	var wrong error
+	err = eachFile(files.FS(), func(name string, _ int64) {
+		if !isPicture(name) && wrong == nil {
+			text, err := files.ReadFile(name)
+			wrong = cmp.Or(err, checkMarks(string(text)))
+		}
+	})
+	if err = cmp.Or(err, wrong); err != nil {
 		return err
 	}
 	if b, err = json.MarshalIndent(info, "", "  "); err != nil {
@@ -388,7 +457,7 @@ func (h *Handler) saveTemplate(w http.ResponseWriter, r *http.Request) {
 		templates.Template
 		From string
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxTemplateText)).Decode(&in); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4*maxTemplateText)).Decode(&in); err != nil || len(in.Page)+len(in.CSS)+len(in.JS)+len(in.Groups) > maxTemplateText {
 		h.failed(w, r, problem("template.tooLong"))
 		return
 	}
@@ -399,6 +468,10 @@ func (h *Handler) saveTemplate(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.TrimSpace(in.Page) == "" {
 		h.failed(w, r, problem("edit.empty"))
+		return
+	}
+	if err := checkMarks(in.Page); err != nil {
+		h.failed(w, r, err)
 		return
 	}
 	id := r.PathValue("id")
@@ -450,13 +523,15 @@ func (o *ownTemplates) save(id, from string, t *templates.Template, info templat
 		if at, err := o.root.Stat(path.Join(old, "added")); err == nil {
 			_ = o.root.Chtimes(path.Join(work, "added"), at.ModTime(), at.ModTime())
 		}
-		gone := path.Join(templatesDir, ".gone-"+store.NewID())
-		if err := o.root.Rename(old, gone); err != nil {
+		backup := path.Join(templatesDir, backupTemplate+t.ID)
+		if err := errors.Join(o.root.RemoveAll(backup), o.root.Rename(old, backup)); err != nil {
 			return err
 		}
-		defer o.root.RemoveAll(gone)
-	}
-	if err := o.root.Rename(work, final); err != nil {
+		if err := o.root.Rename(work, final); err != nil {
+			return errors.Join(err, o.root.Rename(backup, old)) // the next start tries this again
+		}
+		_ = o.root.RemoveAll(backup)
+	} else if err := o.root.Rename(work, final); err != nil {
 		return err
 	}
 	if from != "" {

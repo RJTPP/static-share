@@ -12,8 +12,8 @@ func TestOpensInState(t *testing.T) {
 	id := b.site("Trip").ID
 	file := filepath.Join(b.dir, "opens", id+".json")
 	b.says(b.get("/api/state"), 200, `"opens":[]`, `"last":""`)
-	b.says(b.ask("PUT", "settings", `{"timeZone":"Asia/Bangkok"}`), 200)
-	zone, err := time.LoadLocation("Asia/Bangkok")
+	b.says(b.ask("PUT", "settings", `{"timeZone":"Asia/Tokyo"}`), 200)
+	zone, err := time.LoadLocation("Asia/Tokyo")
 	if err != nil {
 		t.Fatal(err)
 	}

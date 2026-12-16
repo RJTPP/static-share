@@ -81,8 +81,9 @@ func (s *Store) List() ([]*Site, error) {
 }
 
 // Create adds a site with a new id from NewID and the files in dir, a path inside Root. dir stays, so
-// nothing is lost if this stops halfway. The caller removes it afterwards.
-func (s *Store) Create(id, name string, gate *Gate, dir string) (*Site, error) {
+// nothing is lost if this stops halfway. The caller removes it afterwards. ready runs just before the
+// site exists, for what has to be in place by then. If it fails, nothing has changed.
+func (s *Store) Create(id, name string, gate *Gate, dir string, ready ...func(*Site) error) (*Site, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -102,6 +103,11 @@ func (s *Store) Create(id, name string, gate *Gate, dir string) (*Site, error) {
 	if err == nil {
 		err = s.writeFile(s.path("links", token), []byte(c.ID))
 	}
+	for _, do := range ready {
+		if err == nil {
+			err = do(c)
+		}
+	}
 	if err == nil {
 		err = s.write(c) // the site exists from here on
 	}
@@ -117,9 +123,9 @@ func (s *Store) Create(id, name string, gate *Gate, dir string) (*Site, error) {
 const keepPrevious = 24 * time.Hour
 
 // Replace swaps the site's files for those in dir, a path inside Root. The link stays, and the files
-// before are kept for a while. dir stays, as for Create. With a version, it returns ErrChanged when the site's files are not
-// that version any more.
-func (s *Store) Replace(id, dir, version string) (*Site, error) {
+// before are kept for a while. dir stays and ready runs as for Create. With a version, it returns
+// ErrChanged when the site's files are not that version any more.
+func (s *Store) Replace(id, dir, version string, ready ...func(*Site) error) (*Site, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -134,6 +140,11 @@ func (s *Store) Replace(id, dir, version string) (*Site, error) {
 	c.UpdatedAt = time.Now().UTC().Truncate(time.Second)
 	c.Previous, c.Version = c.Version, newVersion(c.UpdatedAt)
 	err = s.takeFiles(c, dir)
+	for _, do := range ready {
+		if err == nil {
+			err = do(c)
+		}
+	}
 	if err == nil {
 		err = s.write(c) // the new files are live from here on
 	}

@@ -100,7 +100,7 @@ func runAdmin() error {
 	return web.Serve(&http.Server{
 		Addr: cfg.Listen, Handler: handler,
 		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       time.Hour, // a large upload on a slow connection
+		ReadTimeout:       30 * time.Second, // the handler gives the owner more, for uploads
 		WriteTimeout:      time.Hour,
 		IdleTimeout:       2 * time.Minute,
 	})

@@ -513,7 +513,9 @@
     "message": "Opens a message: “{text}”",
     "calls": "Calls {to}",
     "writes": "Writes to {to}",
-    "opens": "Opens {to}"
+    "opens": "Opens {to}",
+    "notKept": "Step 1 of 2. This browser can’t save your draft.",
+    "missing": "“{link}” is missing, so a link on this page won’t work."
   },
   "template": {
     "add": "Add template",

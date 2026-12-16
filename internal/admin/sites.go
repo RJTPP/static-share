@@ -160,7 +160,7 @@ func (h *Handler) checkUpload(w http.ResponseWriter, r *http.Request, up *upload
 // publish moves the files into place.
 func (h *Handler) publish(up *upload) (*store.Site, error) {
 	if up.SiteID != "" {
-		site, err := h.sites.Replace(up.SiteID, up.files(), up.Version)
+		site, err := h.sites.Replace(up.SiteID, up.files(), up.Version, h.made.take(up.ID))
 		if errors.Is(err, store.ErrChanged) && !up.Draft { // a draft can hold hours of work, so it stays
 			h.uploads.remove(up.ID)
 			return nil, problem("check.newer")
@@ -168,16 +168,15 @@ func (h *Handler) publish(up *upload) (*store.Site, error) {
 		if err != nil {
 			return nil, err
 		}
-		h.made.take(up.ID, site)
+		h.made.forget(site)
 		h.uploads.remove(up.ID)
 		h.icons.find(up.SiteID)
 		return site, nil
 	}
-	site, err := h.sites.Create(up.ID, up.Name, up.Gate, up.files())
+	site, err := h.sites.Create(up.ID, up.Name, up.Gate, up.files(), h.made.take(up.ID))
 	if err != nil {
 		return nil, err
 	}
-	h.made.take(up.ID, site)
 	h.uploads.remove(up.ID)
 	h.icons.find(site.ID)
 	if up.Alias != "" {

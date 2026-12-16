@@ -8,7 +8,7 @@ import { call } from "../api.js";
 import { codeBox, colour, point } from "../code.js";
 import { mistakeIn, readQuestions } from "../mistakes.js";
 import { render } from "../render.js";
-import { actions, busy, field, forms, heading, inputs, message, refuse, shell, toast } from "../ui.js";
+import { actions, busy, field, forms, heading, hold, inputs, message, refuse, shell, toast } from "../ui.js";
 import { leaving, route } from "../route.js";
 import { canvas, examples, loadTemplates, repaint, template } from "../templates.js";
 import { deviceSizes } from "./editor.js";
@@ -213,6 +213,7 @@ forms.template = (form, button) => {
     return undefined;
   }
   return busy(button, async () => {
+    hold(true);
     const { from, works } = open;
     const { uses, js, page, css, styles, groups } = works;
     await call(from.id === "new" ? "POST" : "PUT", from.id === "new" ? "templates" : `templates/${from.id}`,
@@ -221,5 +222,8 @@ forms.template = (form, button) => {
     await loadTemplates(true);
     await route.go("/templates", { replace: true });
     toast(t("template.saved"));
-  }, (problem) => say({ text: problem.message }));
+  }, (problem) => {
+    hold(false);
+    say({ text: problem.message });
+  });
 };

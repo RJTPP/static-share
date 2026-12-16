@@ -57,8 +57,12 @@ func (o *ownerStore) get() (*owner, error) {
 	return &w, nil
 }
 
-// create sets the first password. Only one call can succeed.
+// create sets the first password. Only one call can succeed. It looks before the slow hashing, so
+// strangers cannot keep the app busy with it.
 func (o *ownerStore) create(password string) (*owner, error) {
+	if w, err := o.get(); err != nil || w != nil {
+		return nil, errors.Join(err, errOwnerExists)
+	}
 	hash, err := auth.Hash(password)
 	if err != nil {
 		return nil, err

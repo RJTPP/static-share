@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"io"
@@ -35,8 +36,9 @@ func listOf(files fs.FS) ([]draftFile, error) {
 // startDraft makes a draft: a copy of a site's files, or an empty one for a new site.
 func (h *Handler) startDraft(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Site  string
-		Empty bool // without the site's files, because all of them are made again
+		Site    string
+		Empty   bool   // without the site's files, because all of them are made again
+		Version string // the files that the owner started from; the current ones if it is left out
 	}
 	if err := readJSON(w, r, &in); err != nil {
 		h.failed(w, r, err)
@@ -56,6 +58,7 @@ func (h *Handler) startDraft(w http.ResponseWriter, r *http.Request) {
 		err = h.uploads.root.Mkdir(up.files(), 0o755)
 	} else {
 		err = h.draftOf(up, in.Site, in.Empty)
+		up.Version = cmp.Or(in.Version, up.Version)
 	}
 	if err == nil {
 		err = h.uploads.write(up)

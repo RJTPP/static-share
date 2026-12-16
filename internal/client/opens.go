@@ -43,6 +43,9 @@ func fromOutside(r *http.Request, base string) bool {
 		// The page did not say which one it is, but the browser says that it is on this address.
 		return r.Header.Get("Sec-Fetch-Site") != "same-origin"
 	}
+	if token := strings.TrimSuffix(strings.TrimPrefix(base, "/s/"), "/"); from.Path == "/unlock/"+token {
+		return false // the right answer has been counted already
+	}
 	return !strings.HasPrefix(from.Path, base) // no other address has the site's token in its path
 }
 

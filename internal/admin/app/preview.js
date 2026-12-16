@@ -4,6 +4,7 @@
 
 import { $$, h } from "./html.js";
 import { answers } from "./reach.js";
+import { t } from "./words.js";
 
 export const drawing = (name) => h`<div class="sketch"><b>${name}</b><i></i><i></i><i></i></div>`;
 
@@ -33,8 +34,9 @@ async function load(place) {
   frame.setAttribute("sandbox", "allow-scripts allow-same-origin");
   frame.allow = "autoplay 'none'; camera 'none'; microphone 'none'; geolocation 'none'";
   frame.referrerPolicy = "no-referrer";
-  frame.tabIndex = -1;
-  frame.title = "";
+  // Most previews are only a picture of the site. In the editor it can be used.
+  if (place.closest("[inert]")) frame.tabIndex = -1;
+  else frame.title = t("edit.preview");
   frame.addEventListener("load", () => setTimeout(() => frame.classList.add("on"), 60));
   frame.src = url;
   place.append(frame);

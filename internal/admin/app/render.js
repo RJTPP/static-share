@@ -15,7 +15,7 @@ const later = (value, days) => {
 };
 
 // A calendar file has its own rules for text.
-const calendar = (text) => raw(text.replace(/([\;,])/g, "\\$1").replace(/\r?\n/g, "\\n"));
+const calendar = (text) => raw(text.replace(/([\\;,])/g, "\\$1").replace(/\r?\n/g, "\\n"));
 
 function day(value) {
   const d = new Date(`${value}T12:00`);
@@ -30,8 +30,10 @@ function day(value) {
 // Only ordinary links are kept, so an answer can never run code.
 function address(value) {
   if (/^[^\s@/:]+@[^\s@/:]+\.[^\s@/]+$/.test(value)) return { "": value, href: `mailto:${value}`, host: value };
-  const full = /^[a-z][a-z\d+.-]*:/i.test(value) && !/^[\w.-]+:\d/.test(value) ? value : `https://${value}`;
-  if (!/^(https?|mailto|tel):/i.test(full)) return null;
+  const allowed = /^(https?|mailto|tel):/i;
+  // "example.com:8080" is an address with a port, and no kind of link.
+  const full = allowed.test(value) || /^[a-z][a-z\d+.-]*:/i.test(value) && !/^[\w.-]+:\d/.test(value) ? value : `https://${value}`;
+  if (!allowed.test(full)) return null;
   return { "": value, href: full, host: full.replace(/^(https?:\/\/|mailto:|tel:)(www\.)?/i, "").replace(/\/$/, "") };
 }
 
@@ -71,6 +73,20 @@ const one = (type, value) => {
 
 export const questionsOf = (template) => template.groups.flatMap((group) => group.questions);
 
+// rowsOf returns the rows that will be on the page. A row counts when its needed parts are there, or
+// any part if none is needed.
+export function rowsOf(q, answers) {
+  const needed = q.cols.filter((c) => c.need);
+  return (answers[q.key] || [])
+    .filter((row) => (needed.length ? needed.some((c) => row[c.key]) : q.cols.some((c) => row[c.key])))
+    .map((row, i) => {
+      const item = { n: i + 1, i, date: q.dates && answers[q.dates] ? day(later(answers[q.dates], i)) : null };
+      for (const c of q.cols) item[c.key] = one(c.type, row[c.key]);
+      return item;
+    })
+    .filter((item) => needed.every((c) => item[c.key]));
+}
+
 function values(template, answers, style) {
   const out = { style: { "": style, [style]: true } };
   for (const q of questionsOf(template)) {
@@ -80,16 +96,7 @@ function values(template, answers, style) {
       if (value) out[q.key] = value;
       continue;
     }
-    // A row counts when its needed parts are there, or any part if none is needed.
-    const needed = q.cols.filter((c) => c.need);
-    const items = (answers[q.key] || [])
-      .filter((row) => (needed.length ? needed.some((c) => row[c.key]) : q.cols.some((c) => row[c.key])))
-      .map((row, i) => {
-        const item = { n: i + 1, i, date: q.dates && answers[q.dates] ? day(later(answers[q.dates], i)) : null };
-        for (const c of q.cols) item[c.key] = one(c.type, row[c.key]);
-        return item;
-      })
-      .filter((item) => needed.every((c) => item[c.key]));
+    const items = rowsOf(q, answers);
     if (items.length) out[q.key] = { items, count: items.length, many: items.length > 1, first: items[0], rest: items.slice(1) };
   }
   // Some things are worked out from several answers.
@@ -115,22 +122,42 @@ function look(scopes, name) {
   return undefined;
 }
 
-function fill(text, scopes) {
-  return text
-    .replace(/\{\{([#^])([\w.]+)\}\}([\s\S]*?)\{\{\/\2\}\}/g, (all, kind, name, inner) => {
-      const value = look(scopes, name);
-      if (kind === "^") return value ? "" : fill(inner, scopes);
+// parse reads a template once. What an answer holds is put in later and never read as a template.
+function parse(text) {
+  const root = { parts: [] };
+  const open = [root];
+  const parts = text.split(/\{\{([#^/]?)([\w.]+)\}\}/);
+  root.parts.push(parts[0]);
+  for (let i = 1; i < parts.length; i += 3) {
+    const [kind, name, after] = parts.slice(i, i + 3);
+    const at = open.at(-1);
+    if (kind === "/") {
+      if (at.name === name) open.pop();
+    } else {
+      const part = { kind, name, parts: [] };
+      at.parts.push(part);
+      if (kind) open.push(part);
+    }
+    open.at(-1).parts.push(after);
+  }
+  return root.parts;
+}
+
+function write(parts, scopes) {
+  return parts.map((part) => {
+    if (typeof part === "string") return part;
+    let value = look(scopes, part.name);
+    if (part.kind === "^") return value ? "" : write(part.parts, scopes);
+    if (part.kind === "#") {
       if (!value) return "";
-      if (Array.isArray(value)) return value.map((item) => fill(inner, [...scopes, item])).join("");
-      return fill(inner, typeof value === "object" && !("" in value) ? [...scopes, value] : scopes);
-    })
-    .replace(/\{\{([\w.]+)\}\}/g, (all, name) => {
-      let value = look(scopes, name);
-      if (value && typeof value === "object" && "" in value) value = value[""];
-      if (value === undefined || value === null) return "";
-      return value.html !== undefined ? value.html : escape(value);
-    });
+      if (Array.isArray(value)) return value.map((item) => write(part.parts, [...scopes, item])).join("");
+      return write(part.parts, typeof value === "object" && !("" in value) ? [...scopes, value] : scopes);
+    }
+    if (value && typeof value === "object" && "" in value) value = value[""];
+    if (value === undefined || value === null) return "";
+    return value.html !== undefined ? value.html : escape(value);
+  }).join("");
 }
 
 // render returns one text of the template, such as its page, with the answers in it.
-export const render = (text, template, answers, style) => fill(text, [values(template, answers, style)]);
+export const render = (text, template, answers, style) => write(parse(text), [values(template, answers, style)]);

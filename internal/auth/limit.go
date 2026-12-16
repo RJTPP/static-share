@@ -95,3 +95,13 @@ func Visitor(r *http.Request, proxies []netip.Prefix) string {
 	}
 	return addr.String()
 }
+
+// Network is the /48 that an IPv6 visitor belongs to, which one customer often has for themselves.
+// An IPv4 address stays as it is.
+func Network(visitor string) string {
+	p, err := netip.ParsePrefix(visitor)
+	if err != nil {
+		return visitor
+	}
+	return netip.PrefixFrom(p.Addr(), 48).Masked().String()
+}

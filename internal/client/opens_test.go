@@ -136,6 +136,10 @@ func TestCountAtGate(t *testing.T) {
 	if code := s.visit(base, append(cookie, "Sec-Fetch-Site", "same-origin", "Referer", "https://share.example.com"+base)...); code != 200 || s.counted(c.ID) != 1 {
 		t.Errorf("code %d, %d opens after the right answer", code, s.counted(c.ID))
 	}
+	// After a wrong answer the gate is at another address, and the right one leads to the site from there.
+	if s.visit(base, append(cookie, "Sec-Fetch-Site", "same-origin", "Referer", "https://share.example.com/unlock/"+c.Token)...); s.counted(c.ID) != 1 {
+		t.Errorf("%d opens after a wrong and a right answer", s.counted(c.ID))
+	}
 	if s.visit(base, cookie...); s.counted(c.ID) != 2 {
 		t.Errorf("%d opens after coming back", s.counted(c.ID))
 	}

@@ -40,6 +40,9 @@ type Counts struct {
 	Days map[string]int `json:"days"` // by date, such as 2026-12-16
 }
 
+// errDamaged means that a file holds something else than counts. Trying again would not help.
+var errDamaged = errors.New("opens: not a file of counts")
+
 var siteID = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
 // Zone returns the owner's time zone, or UTC when it is not known.
@@ -67,8 +70,12 @@ func Read(root *os.Root, id string, now time.Time) (Counts, error) {
 		return c, err
 	}
 	defer f.Close()
-	if info, err := f.Stat(); err != nil || !info.Mode().IsRegular() || info.Size() > maxFile {
-		return c, errors.Join(errors.New("opens: not a file of counts"), err)
+	info, err := f.Stat()
+	if err != nil {
+		return c, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxFile {
+		return c, errDamaged
 	}
 	b, err := io.ReadAll(io.LimitReader(f, maxFile))
 	if err != nil {
@@ -76,7 +83,7 @@ func Read(root *os.Root, id string, now time.Time) (Counts, error) {
 	}
 	var got Counts
 	if err := json.Unmarshal(b, &got); err != nil {
-		return c, errors.New("opens: damaged file")
+		return c, errDamaged
 	}
 	// A day more on both sides, because the time zone can have changed.
 	first, last := now.AddDate(0, 0, -kept-1), now.AddDate(0, 0, 1)
@@ -117,6 +124,7 @@ type Recorder struct {
 type record struct {
 	Counts
 	changed bool
+	unread  bool // the counts from before could not be read yet
 }
 
 // NewRecorder writes to the folder, which the admin makes.
@@ -142,13 +150,10 @@ func (r *Recorder) Add(id string, now time.Time, zone *time.Location) {
 	defer r.mu.Unlock()
 	one := r.sites[id]
 	if one == nil {
-		c, err := Read(r.root, id, now)
-		if err != nil {
-			slog.Error("the opens of a site start again, because its file is damaged", "site", id, "error", web.Cause(err))
-		}
-		one = &record{Counts: c}
+		one = &record{Counts: Counts{Days: map[string]int{}}, unread: true}
 		r.sites[id] = one
 	}
+	r.load(id, one, now)
 	day := now.In(zone).Format(time.DateOnly)
 	if one.Days[day] == 0 { // a new day: the oldest can go
 		old := now.AddDate(0, 0, -kept).Format(time.DateOnly)
@@ -156,6 +161,28 @@ func (r *Recorder) Add(id string, now time.Time, zone *time.Location) {
 	}
 	one.Days[day] = min(one.Days[day]+1, maxCount)
 	one.Last, one.changed = now.UTC().Truncate(time.Second), true
+}
+
+// load adds the counts from before. Until that works, nothing is written over them.
+func (r *Recorder) load(id string, one *record, now time.Time) {
+	if !one.unread {
+		return
+	}
+	c, err := Read(r.root, id, now)
+	if err != nil && !errors.Is(err, errDamaged) {
+		slog.Error("could not read the opens of a site; trying again later", "site", id, "error", web.Cause(err))
+		return
+	}
+	if err != nil {
+		slog.Error("the opens of a site start again, because its file is damaged", "site", id)
+	}
+	one.unread = false
+	for day, n := range c.Days {
+		one.Days[day] = min(one.Days[day]+n, maxCount)
+	}
+	if c.Last.After(one.Last) {
+		one.Last = c.Last
+	}
 }
 
 // Save writes what is new. What cannot be written is tried again the next time.
@@ -168,7 +195,10 @@ func (r *Recorder) Save() {
 	r.mu.Lock()
 	texts := map[string][]byte{}
 	for id, one := range r.sites {
-		if one.changed {
+		if one.changed && one.unread {
+			r.load(id, one, time.Now())
+		}
+		if one.changed && !one.unread {
 			if b, err := json.Marshal(one.Counts); err == nil {
 				texts[id] = b
 			}

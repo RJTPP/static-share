@@ -113,6 +113,12 @@ export async function busy(button, work, handle) {
   }
 }
 
+// hold keeps the owner from changing what is being sent.
+export function hold(on) {
+  const place = $(".compose .edit");
+  if (place) place.inert = on;
+}
+
 // ticked turns a button's icon into a tick for a moment.
 export function ticked(button) {
   const before = $("svg", button);

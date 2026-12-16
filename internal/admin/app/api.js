@@ -16,6 +16,13 @@ export class Problem extends Error {
   }
 }
 
+// part writes the path of a file as it has to be in an address. Nothing in a name can lead elsewhere:
+// browsers also read "%2e%2e" as "..".
+export const part = (path) => path.split("/").map((name) => {
+  if (name === "" || name === "." || name === "..") throw new Error("not the path of a file");
+  return encodeURIComponent(name);
+}).join("/");
+
 let loggedOut = () => {};
 export const onLoggedOut = (then) => { loggedOut = then; };
 
@@ -28,6 +35,18 @@ export async function call(method, path, body) {
   }
   try {
     response = await fetch(`/api/${path}`, { method, headers, body });
+  } catch {
+    throw new Problem(0, { error: t("error.noAnswer") });
+  }
+  return read(response.status, await response.text());
+}
+
+// file returns a file of a site as a Blob.
+export async function file(id, path, type) {
+  let response;
+  try {
+    response = await fetch(`/api/sites/${id}/files/${part(path)}`);
+    if (response.ok) return new Blob([await response.blob()], { type });
   } catch {
     throw new Problem(0, { error: t("error.noAnswer") });
   }

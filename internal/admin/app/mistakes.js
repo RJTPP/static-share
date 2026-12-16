@@ -51,6 +51,7 @@ export function mistakeIn(page, questions, value) {
       continue;
     }
     if (!keys.has(name.split(".")[0])) return onPage("unknown", name, match.index);
+    if (kind && open.some((one) => one.name === name)) return onPage("notClosed", name, open.find((one) => one.name === name).index);
     if (kind) open.push({ name, index: match.index });
   }
   const last = open.pop();

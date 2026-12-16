@@ -4,18 +4,19 @@
 import { $, $$, fill, h } from "../html.js";
 import { icon } from "../icons.js";
 import { t } from "../words.js";
-import { call, keep, site as find } from "../api.js";
-import { actions, busy, closeDialog, dialogs, field, forms, heading, inputs, message, openDialog, refuse, shell, toast } from "../ui.js";
+import { call, file as fetchFile, keep, part, site as find } from "../api.js";
+import { actions, busy, closeDialog, dialogs, field, forms, heading, hold, inputs, message, openDialog, refuse, shell, toast } from "../ui.js";
 import { leaving, route } from "../route.js";
 import { canvas, example, examples, isExample, loadTemplates, repaint, scriptOf, styleOf, template } from "../templates.js";
-import { questionsOf, render } from "../render.js";
+import { questionsOf, render, rowsOf } from "../render.js";
 import { drop, save, saved } from "../db.js";
 import { newName, shrink } from "../photo.js";
 import { detailsDialog, detailsProblem, deviceSizes, readDetails } from "./editor.js";
 import { attempt, filesLive } from "./site.js";
 
 // What is being filled in: the template, the answers, the design, the photos by name, and the site
-// if it exists already. A new one is also kept in this browser, under "key".
+// if it exists already. A new one is also kept in this browser, under "key": fresh is true while the
+// last change is not stored yet, and unsafe when this browser does not store anything.
 let open = null;
 let wide = false;
 let tab = "edit";
@@ -56,13 +57,13 @@ function asked(q) {
   const hidden = q.if && !open.answers[q.if] && "hidden";
   if (q.type === "rows") return rows(q);
   if (q.type === "choice") {
-    return h`<div class="f" ${hidden}><p class="lab" id="${id}">${q.label}</p><div class="seg" role="group" aria-labelledby="${id}">${q.options.map(([option, name]) =>
-      h`<button type="button" data-do="pickAnswer" data-key="${q.key}" data-value="${option}" aria-pressed="${String(value === option)}">${name}</button>`)}</div></div>`;
+    return h`<div class="f" ${hidden}><p class="lab" id="${id}-l">${q.label}</p><div class="seg" role="group" id="${id}" tabindex="-1" aria-labelledby="${id}-l" aria-describedby="${id}-m">${q.options.map(([option, name]) =>
+      h`<button type="button" data-do="pickAnswer" data-key="${q.key}" data-value="${option}" aria-pressed="${String(value === option)}">${name}</button>`)}</div><div id="${id}-m" aria-live="polite"></div></div>`;
   }
   if (q.type === "photo") {
     return h`<div class="f" ${hidden}><p class="lab">${q.label}</p><div class="row">${value && h`<div class="holds">${picture(value, "ph0")}${tag(value)}</div>`}
-<label class="btn soft filebtn">${t(value ? "fill.change" : "fill.choose")}<input type="file" accept="image/*" data-in="onePhoto" data-key="${q.key}" aria-label="${q.label}: ${t("fill.choose")}"></label>
-${value && h`<button type="button" class="btn bare" data-do="dropPhoto" data-key="${q.key}">${t("fill.removePhoto")}</button>`}</div></div>`;
+<label class="btn soft filebtn">${t(value ? "fill.change" : "fill.choose")}<input type="file" accept="image/*" id="${id}" aria-describedby="${id}-m" data-in="onePhoto" data-key="${q.key}" aria-label="${q.label}: ${t("fill.choose")}"></label>
+${value && h`<button type="button" class="btn bare" data-do="dropPhoto" data-key="${q.key}">${t("fill.removePhoto")}</button>`}</div><div id="${id}-m" aria-live="polite"></div></div>`;
   }
   const more = h`data-in="answer" data-key="${q.key}" ${/url|email/.test(q.type) && h`autocapitalize="none" spellcheck="false" inputmode="${q.type}"`}`;
   return h`<div class="cell ${q.half && "half"}" ${hidden}>${field(id, q.label, { value, optional: !q.required, long: q.type === "long" || q.type === "list", type: shapes[q.type] === "url" ? "text" : shapes[q.type], max: q.max, more })}</div>`;
@@ -105,11 +106,11 @@ const view = () => h`<div class="row between"><h2 class="small">${t("edit.previe
 const designs = () => open.template.styles.length > 1 && h`<fieldset><legend class="sr">${t("fill.design")}</legend><div class="styles">${open.template.styles.map(([value, name]) =>
   h`<label><input class="sr" type="radio" name="design" value="${value}" ${value === open.style && "checked"} data-in="design"><span class="mini" aria-hidden="true" inert>${canvas(() => ({ ...now(), style: value }), { width: 390 })}</span><b>${name}</b></label>`)}</div></fieldset>`;
 
-const status = () => (open.site ? "" : h`<span>${t(open.kept ? "fill.kept" : "fill.step")}</span>${open.kept && h`<button type="button" class="btn bare sm" data-do="startOver">${t("fill.startOver")}</button>`}`);
+const status = () => (open.site ? "" : h`<span>${t(open.unsafe ? "fill.notKept" : open.kept ? "fill.kept" : "fill.step")}</span>${open.kept && h`<button type="button" class="btn bare sm" data-do="startOver">${t("fill.startOver")}</button>`}`);
 
 function page() {
   const { site } = open;
-  leaving.guard(() => Boolean(open?.changed && open.site), end);
+  leaving.guard(() => Boolean(open?.changed && (open.site || open.unsafe)), end);
   setTimeout(showPictures);
   return shell(h`<form class="compose" data-tab="${tab}" data-form="fill" novalidate>${tabs()}
 <div class="edit stack l"><div class="stack t">${heading(site ? t("fill.edit") : open.template.name)}<div class="dim kept" id="kept" role="status">${status()}</div></div>${designs()}
@@ -131,8 +132,7 @@ export async function fillPage(id) {
     tab = "edit";
     open = { key, template: one, answers: examples(one), style: one.styles[0][0], pictures: new Map(), kept: false };
     if (before) {
-      const known = questionsOf(one).map((q) => q.key);
-      for (const [name, value] of Object.entries(before.answers)) if (known.includes(name)) open.answers[name] = value;
+      for (const q of questionsOf(one)) if (fits(q, before.answers[q.key])) open.answers[q.key] = before.answers[q.key];
       if (one.styles.some(([style]) => style === before.style)) open.style = before.style;
       open.pictures = new Map(before.pictures);
       open.kept = true;
@@ -140,6 +140,10 @@ export async function fillPage(id) {
   }
   return page();
 }
+
+// fits tells whether an answer from before still belongs to a question. The template can have changed.
+const fits = (q, value) => (q.type === "rows" ? Array.isArray(value) && value.every((row) => row && typeof row === "object" && Object.values(row).every((x) => typeof x === "string"))
+  : typeof value === "string" && (q.type !== "choice" || q.options.some(([option]) => option === value)));
 
 // answersPage changes the answers of a site. It uses the site's own copy of the template.
 export async function answersPage(id) {
@@ -151,9 +155,13 @@ export async function answersPage(id) {
   const { template: one, answers, style } = await call("GET", `sites/${id}/made`);
   tab = "edit";
   open = { site, version: site.version, template: one, answers, style, pictures: new Map() };
+  const { pictures } = open;
   await Promise.all(photosIn(one, answers).map(async (path) => {
-    const response = await fetch(`/api/sites/${id}/files/${path}`);
-    if (response.ok) open.pictures.set(path, new Blob([await response.blob()], { type: /png$/.test(path) ? "image/png" : "image/jpeg" }));
+    try {
+      pictures.set(path, await fetchFile(id, path, /png$/.test(path) ? "image/png" : "image/jpeg"));
+    } catch (problem) {
+      if (problem.status !== 404) throw problem; // without its photos the site must not be published again
+    }
   }));
   return page();
 }
@@ -163,8 +171,10 @@ function end() {
   if (!open) return;
   clearTimeout(later);
   if (open.key && open.changed && !open.published) keepDraft();
+  forgetDraft();
   for (const address of addresses.values()) URL.revokeObjectURL(address);
   addresses.clear();
+  openAnyway = replace = false;
   open = null;
 }
 
@@ -177,22 +187,31 @@ const photosIn = (one, answers) => questionsOf(one).flatMap((q) => (q.type === "
 function keepDraft() {
   const { key, answers, style, pictures, template: one } = open;
   const used = new Set(photosIn(one, answers));
+  open.fresh = false;
   return save(key, { answers: structuredClone(answers), style, pictures: [...pictures].filter(([path]) => used.has(path)) });
 }
 
 function changed() {
-  open.changed = true;
+  open.changed = open.fresh = true;
   say("");
+  openAnyway = replace = false;
+  words();
   repaint($(".compose"));
   clearTimeout(later);
   later = setTimeout(async () => {
     if (!open?.key) return;
-    await keepDraft();
-    if (!open || open.kept) return;
-    open.kept = true;
+    const mine = open;
+    const safe = await keepDraft();
+    if (open !== mine || open.kept && safe !== open.unsafe) return;
+    Object.assign(open, { kept: safe, unsafe: !safe });
     fill($("#kept"), status());
   }, 400);
 }
+// Closing the page or going to another app stores what was typed last.
+const storeNow = () => { if (open?.key && open.fresh && !open.published) keepDraft(); };
+addEventListener("pagehide", storeNow);
+addEventListener("beforeunload", storeNow);
+document.addEventListener("visibilitychange", () => { if (document.hidden) storeNow(); });
 const say = (text) => fill($("#edit-problem"), text && h`<span class="err">${icon("alert", true)}<span>${text}</span></span>`);
 
 actions.startOver = () => {
@@ -291,21 +310,24 @@ async function add(files) {
 inputs.rowPhotos = async (input, files) => {
   const { key } = input.dataset;
   const { max, cols } = question(key);
-  const part = cols.find((c) => c.type === "photo").key;
+  const photo = cols.find((c) => c.type === "photo").key;
+  const own = () => open.answers[key].filter((row) => !isExample(row[photo])); // the examples have done their work
   const label = input.closest("label");
   label.classList.add("wait");
-  const list = open.answers[key].filter((row) => !isExample(row[part])); // the examples have done their work
-  const room = max - list.length;
-  const names = await add(files.slice(0, room));
+  const names = await add(files.slice(0, max - own().length));
   if (!names.length) return label.classList.remove("wait");
+  const list = own(); // the owner may have changed it meanwhile
+  const room = max - list.length;
   if (files.length > room) toast(t("fill.tooMany", { n: max }));
-  open.answers[key] = [...list, ...names.map((name) => ({ [part]: name }))];
+  open.answers[key] = [...list, ...names.slice(0, room).map((name) => ({ [photo]: name }))];
   return again(cell(key, list.length));
 };
+let latest = 0; // of two photos for one question, the one chosen last counts
 inputs.onePhoto = async (input, [file]) => {
   if (!file) return;
+  const mine = ++latest;
   const [name] = await add([file]);
-  if (!name) return;
+  if (!name || mine !== latest) return;
   open.answers[input.dataset.key] = name;
   again(`[data-in=onePhoto][data-key="${input.dataset.key}"]`);
 };
@@ -332,7 +354,7 @@ function own() {
 // missing points out the first question that needs an answer.
 function missing(answers) {
   const q = questionsOf(open.template).find((one) => one.required && !(one.if && !answers[one.if])
-    && (one.type === "rows" ? !answers[one.key].length : !String(answers[one.key] ?? "").trim()));
+    && (one.type === "rows" ? !rowsOf(one, answers).length : !String(answers[one.key] ?? "").trim()));
   if (!q) return false;
   actions.fillTab($("[data-do=fillTab][data-value=edit]"));
   const place = $(`#q-${q.key}`);
@@ -361,20 +383,51 @@ async function files(answers) {
   return all;
 }
 
-async function publish(details = {}) {
-  const answers = own();
-  const { site, template: one, style } = open;
-  const { id } = await call("POST", "drafts", site ? { site: site.id, empty: true } : {});
-  try {
-    for (const [name, body] of await files(answers)) await call("PUT", `drafts/${id}/files/${name}`, body instanceof Blob ? body : new Blob([body]));
-    await call("PUT", `drafts/${id}/made`, { template: one, answers, style });
-    const answer = await call("POST", `drafts/${id}/publish`, { ...details, anyway: true, replace: true });
-    keep(answer.site);
-    return answer.site;
-  } catch (problem) {
-    call("DELETE", `drafts/${id}`).catch(() => {});
-    throw problem;
+// What has been sent but is not live: a draft on the server. It goes when the owner changes something.
+let sent = "";
+function forgetDraft() {
+  if (sent) call("DELETE", `drafts/${sent}`).catch(() => {});
+  sent = "";
+}
+
+// The owner has seen what is wrong and goes on anyway.
+let openAnyway = false;
+let replace = false;
+const words = () => { const button = $(".foot .btn:not(.bare)"); if (button) button.textContent = t(open.site ? "edit.publish" : "edit.next"); };
+function problemFound({ kind, link }) {
+  const button = $(".foot .btn:not(.bare)");
+  if (kind === "newer") {
+    replace = true;
+    say(t("edit.newer"));
+    button.textContent = t("edit.replaceNewer");
+    return;
   }
+  openAnyway = true;
+  say(t(kind === "missing" ? "fill.missing" : "edit.links", { link }));
+  button.textContent = t(open.site ? "edit.anyway" : "edit.goOn");
+}
+
+// send makes the files and gives them to the server, where they wait.
+async function send() {
+  forgetDraft();
+  const answers = own();
+  const { site, template: one, style, version } = open;
+  const { id } = await call("POST", "drafts", site ? { site: site.id, empty: true, version } : {});
+  sent = id;
+  for (const [name, body] of await files(answers)) await call("PUT", `drafts/${id}/files/${part(name)}`, body instanceof Blob ? body : new Blob([body]));
+  await call("PUT", `drafts/${id}/made`, { template: one, answers, style });
+}
+
+// publish puts them live. It returns nothing when the owner has to decide first.
+async function publish(details = {}) {
+  const answer = await call("POST", `drafts/${sent}/publish`, { ...details, anyway: openAnyway, replace });
+  if (answer.problem) {
+    problemFound(answer.problem);
+    return undefined;
+  }
+  sent = "";
+  keep(answer.site);
+  return answer.site;
 }
 
 async function done() {
@@ -386,19 +439,30 @@ async function done() {
 
 forms.fill = (form, button) => {
   if (missing(own())) return undefined;
-  if (!open.site) return openDialog("made");
   return busy(button, async () => {
+    hold(true);
+    await send();
+    if (!open.site) { // a new site needs its name and link first; the check comes before those
+      const { problem } = openAnyway ? {} : await call("POST", `drafts/${sent}/check`, {});
+      hold(false);
+      return problem ? problemFound(problem) : openDialog("made");
+    }
     const site = await publish();
+    if (!site) return hold(false);
     await done();
     await route.go(`/sites/${site.id}`, { replace: true });
-    filesLive(site);
-  }, (problem) => say(problem.message));
+    return filesLive(site);
+  }, (problem) => {
+    hold(false);
+    say(problem.message);
+  });
 };
 
 dialogs.made = () => detailsDialog(String(open.answers.title || open.answers.name || open.template.name).trim().slice(0, 100), "publishMade");
 actions.publishMade = (button) => {
   const details = readDetails();
   if (!details) return undefined;
+  openAnyway = true; // the check was before this dialog
   return busy(button, async () => {
     const site = await publish(details);
     await done();

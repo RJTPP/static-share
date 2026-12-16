@@ -209,6 +209,19 @@ main { flex: 1; width: 100%; max-width: 1080px; margin: 0 auto; padding: 8px 20p
   .foot { justify-content: flex-end; margin-bottom: -40px; padding: 16px 0; }
   .foot .btn { flex: none; min-width: 140px; }
 }
+.btn {
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: var(--r-s);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 650;
+  text-align: center;
+  background: var(--main);
+  color: var(--on-main);
+}
 @media (hover: hover) {
   .btn:hover { background: var(--main-press); }
 }
@@ -480,6 +493,7 @@ select.in {
 .tile { width: 52px; height: 52px; flex: none; }
 .tile.sm { width: 36px; height: 36px; }
 .tile.dimmed { opacity: .5; filter: grayscale(1); }
+.sites li { position: relative; display: flex; align-items: center; gap: 16px; padding: 12px 8px 12px 20px; }
 @media (hover: hover) {
   .sites li:hover { background: var(--field); }
 }
@@ -830,14 +844,7 @@ button,
 .sites .c { display: none; }
 .sites .acts { display: flex; align-items: center; position: relative; z-index: 1; }
 .sites .chip.m { margin-right: 6px; }
-.sites li {
-  position: relative;
-  display: flex;
-  align-items: center;
-  padding: 12px 8px 12px 20px;
-  gap: 14px;
-  padding-left: 16px;
-}
+.sites li { gap: 14px; padding-left: 16px; }
 .sites .draft { background: var(--warn); color: var(--on-warn); padding-right: 16px; }
 .sites .draft .meta { color: inherit; }
 .bar { grid-template-columns: 1fr auto; }
@@ -956,6 +963,14 @@ legend { padding: 0; }
 @container app (min-width:900px) {
   .duo { grid-template-columns: minmax(0,7fr) minmax(0,5fr); gap: 24px; }
   .aside { position: sticky; top: 80px; }
+  .sites li,
+  .lh {
+    display: grid;
+    grid-template-columns: 52px minmax(0,1.5fr) minmax(0,1.4fr) 150px 120px 80px 92px;
+    gap: 16px;
+    align-items: center;
+    padding: 12px 12px 12px 20px;
+  }
   .sites .c {
     display: flex;
     align-items: center;
@@ -992,20 +1007,7 @@ legend { padding: 0; }
 }
 .still, .still *, .still ::before, .still ::after { transition: none!important; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .28s; }
-.btn {
-  min-height: 48px;
-  padding: 0 20px;
-  border-radius: var(--r-s);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-weight: 650;
-  text-align: center;
-  background: var(--main);
-  color: var(--on-main);
-  white-space: nowrap;
-}
+.btn { white-space: nowrap; }
 .qr-sm .qr { width: 170px; padding: 0; margin: 0 auto; }
 .wide-only { display: none; }
 .start .way { align-content: start; }
@@ -1480,14 +1482,7 @@ main > .stack > .foot { margin-top: auto; }
     overflow: visible;
     gap: 20px;
   }
-  .sites li,
-  .lh {
-    display: grid;
-    gap: 16px;
-    align-items: center;
-    padding: 12px 12px 12px 20px;
-    grid-template-columns: 52px minmax(0,1fr) 150px 80px 140px 90px 92px;
-  }
+  .sites li, .lh { grid-template-columns: 52px minmax(0,1fr) 150px 80px 140px 90px 92px; }
 }
 .alive :is(.e-joy,.e-shut,.e-one,.e-brow,.m-joy,.m-sleep,.m-o,.s-zzz,.s-ask) { display: none; }
 .p-asleep :is(.e-open,.m-smile) { display: none; }

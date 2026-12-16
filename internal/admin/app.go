@@ -110,7 +110,7 @@ parent.postMessage({ reach: "ready" }, "*");
 
 // framePage shows a template with the owner's answers while they type. A template can hold any
 // script, and answers can be anything, so this page is locked down: it belongs to no origin, has no
-// cookies and no network, and knows only what the app sends it.
+// cookies, can load nothing, and knows only what the app sends it.
 func framePage(w http.ResponseWriter) {
 	head := w.Header()
 	head.Set("Content-Security-Policy", "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "+

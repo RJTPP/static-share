@@ -8,7 +8,7 @@ import { call, keep, site as find } from "../api.js";
 import { codeBox, colour, languageOf, point, withoutFence } from "../code.js";
 import { starter } from "../starter.js";
 import { preview } from "../preview.js";
-import { actions, busy, cancel, closeDialog, dialogs, field, forms, heading, inputs, openDialog, refuse, shell, toast } from "../ui.js";
+import { actions, busy, cancel, closeDialog, dialogs, field, forms, heading, hold, inputs, openDialog, refuse, shell, toast } from "../ui.js";
 import { leaving, route } from "../route.js";
 import { drop } from "../upload.js";
 import { gateFields, readGate } from "../gate.js";
@@ -85,12 +85,6 @@ function typed() {
   changed();
   clearTimeout(later);
   later = setTimeout(() => attempt(save().then(() => show())), 350);
-}
-
-// hold keeps the owner from changing files while they are being published.
-function hold(on) {
-  const part = $(".compose .edit");
-  if (part) part.inert = on;
 }
 
 /* the page */

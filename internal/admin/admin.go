@@ -34,8 +34,9 @@ type Handler struct {
 	made    made
 
 	templates *ownTemplates
-	opens     *os.Root // written by the client
-	logins    *auth.Limiter
+	opens     *os.Root      // written by the client
+	logins    *auth.Limiter // wrong passwords from one address
+	networks  *auth.Limiter // and from one large IPv6 network, where each address costs nothing
 	sizes     sizes
 	mux       *http.ServeMux
 
@@ -56,7 +57,7 @@ func New(cfg *config.Config, sites *store.Store) (*Handler, error) {
 	h := &Handler{
 		cfg: cfg, sites: sites, uploads: up, owner: &ownerStore{root: sites.Root()}, icons: pictures, groups: &groups{root: sites.Root()}, made: made{root: sites.Root()},
 		templates: &ownTemplates{root: sites.Root()},
-		logins:    auth.NewLimiter(5, 15*time.Minute), mux: http.NewServeMux(),
+		logins:    auth.NewLimiter(5, 15*time.Minute), networks: auth.NewLimiter(25, 15*time.Minute), mux: http.NewServeMux(),
 	}
 	if h.opens, err = openOpens(sites.Root()); err != nil {
 		return nil, err
@@ -191,6 +192,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusUnauthorized, words.T("login.expired"))
 			return
 		}
+		// Strangers get only the server's short time to send something. An upload can take longer.
+		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(time.Hour))
 	}
 	h.mux.ServeHTTP(w, r)
 }
@@ -280,13 +283,23 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 // checkPassword compares the owner's password and answers the request when it is wrong.
 func (h *Handler) checkPassword(w http.ResponseWriter, r *http.Request, password string) (*owner, bool) {
 	who := auth.Visitor(r, h.cfg.Proxies)
+	network := auth.Network(who)
+	giveBack := func() {
+		h.logins.GiveBack(who)
+		h.networks.GiveBack(network)
+	}
 	if !h.logins.Take(who) {
+		fail(w, http.StatusTooManyRequests, words.T("login.locked"))
+		return nil, false
+	}
+	if network != who && !h.networks.Take(network) {
+		h.logins.GiveBack(who)
 		fail(w, http.StatusTooManyRequests, words.T("login.locked"))
 		return nil, false
 	}
 	o, err := h.owner.get()
 	if err != nil || o == nil {
-		h.logins.GiveBack(who)
+		giveBack()
 		h.failed(w, r, errors.Join(err, store.ErrNotFound))
 		return nil, false
 	}
@@ -301,7 +314,7 @@ func (h *Handler) checkPassword(w http.ResponseWriter, r *http.Request, password
 		h.failed(w, r, problem("login.wrong"))
 		return nil, false
 	}
-	h.logins.GiveBack(who)
+	giveBack()
 	return o, true
 }
 

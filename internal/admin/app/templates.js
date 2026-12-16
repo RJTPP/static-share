@@ -1,7 +1,7 @@
 // The templates, and the small frames that show them with answers.
 
 import { $$, h } from "./html.js";
-import { call } from "./api.js";
+import { call, part } from "./api.js";
 import { fit } from "./preview.js";
 import { questionsOf, render } from "./render.js";
 import { t } from "./words.js";
@@ -19,7 +19,10 @@ export function loadTemplates(again = false) {
     loading = null;
     known.clear(); // a template can have new pictures
   }
-  loading ??= call("GET", "templates").then((answer) => { ({ shared, templates } = answer); }, (problem) => {
+  loading ??= call("GET", "templates").then((answer) => {
+    ({ shared, templates } = answer);
+    for (const name of answer.drawings) drawings.add(name);
+  }, (problem) => {
     loading = null;
     throw problem;
   });
@@ -29,13 +32,13 @@ export const template = (id) => templates.find((one) => one.id === id);
 
 // The answers that the app shows as an example.
 export function examples(one) {
-  const picture = (path) => (one.pictures?.includes(path) ? `example/${one.id}/${path}` : isExample(path) ? path : "");
+  const picture = (path) => (one.pictures?.includes(path) ? `example/${one.id}/${path}` : drawings.has(path) ? path : "");
   const answers = {};
   for (const q of questionsOf(one)) {
     let value = structuredClone(q.sample) ?? (q.type === "rows" ? [] : "");
     if (q.type === "photo") value = picture(value);
     if (q.type === "rows") {
-      value = Array.isArray(value) ? value : [];
+      value = Array.isArray(value) ? value.filter((row) => row && typeof row === "object") : [];
       for (const c of q.cols.filter((one) => one.type === "photo")) for (const row of value) row[c.key] = picture(row[c.key]);
     }
     answers[q.key] = value;
@@ -47,13 +50,21 @@ export function examples(one) {
 // an own template are called example/<id>/...
 export const isExample = (path) => typeof path === "string" && /^(samples|example)\//.test(path);
 const kinds = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif" };
+const drawings = new Set(); // the names of the app's own ones, from the server
 const known = new Map();
+
+// source is the address of an example picture. A template can name anything, and what is fetched here
+// is given to its script, so only names that the server listed have an address.
+function source(path) {
+  if (drawings.has(path)) return here(path);
+  const [, id, name] = /^example\/(\w+)\/(.+)$/.exec(path) || [];
+  return id && template(id)?.pictures?.includes(name) ? `/api/templates/${id}/pictures/${part(name)}` : null;
+}
 export function example(path) {
-  if (!known.has(path)) {
-    const [, id, name] = /^example\/(\w+)\/(.+)$/.exec(path) || [];
-    const from = id ? `/api/templates/${id}/pictures/${name.split("/").map(encodeURIComponent).join("/")}` : here(path);
-    known.set(path, fetch(from).then((r) => r.blob()).then((blob) => new Blob([blob], { type: kinds[path.split(".").pop().toLowerCase()] })));
-  }
+  const type = kinds[path.split(".").pop().toLowerCase()];
+  const from = type && source(path);
+  if (!from) return null;
+  if (!known.has(path)) known.set(path, fetch(from).then((r) => (r.ok ? r.blob() : null)).then((blob) => blob && new Blob([blob], { type })));
   return known.get(path);
 }
 
@@ -89,7 +100,13 @@ async function paint(frame) {
   const what = shown.get(frame.parentNode?.dataset.canvas);
   if (!what || !ready.has(frame)) return;
   const { template: one, answers, style, pictures = new Map() } = what();
-  const page = render(one.page, one, answers, style);
+  let page;
+  try {
+    page = render(one.page, one, answers, style);
+  } catch (problem) { // one template with a mistake must not hide the others
+    console.warn(problem);
+    return;
+  }
   const css = styleOf(one).replace(/url\(["']?font\.woff2["']?\)/g, `url(${await inlineFont()})`);
   const known = ready.get(frame);
   const send = [];
@@ -114,6 +131,11 @@ new MutationObserver(() => {
     frame.title = "live" in place.dataset ? t("edit.preview") : "";
     if (!frame.title) frame.tabIndex = -1;
     frame.src = "/frame";
+    let loaded = false;
+    frame.addEventListener("load", () => { // a script in a template went to another page: tell it nothing more
+      if (loaded) shown.delete(place.dataset.canvas);
+      loaded = true;
+    });
     place.append(frame);
     fit.observe(place);
   }
@@ -124,7 +146,7 @@ new MutationObserver(() => {
 addEventListener("message", (e) => {
   const frame = $$("[data-canvas] iframe").find((f) => f.contentWindow === e.source);
   if (!frame || !e.data) return;
-  if (e.data.frame === "ready") {
+  if (e.data.frame === "ready" && !ready.has(frame)) { // only the first time, before a template runs
     ready.set(frame, new Set());
     paint(frame).then(() => setTimeout(() => frame.classList.add("on"), 40));
   } else if (typeof e.data.link === "string") {

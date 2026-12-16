@@ -95,3 +95,13 @@ func TestVisitor(t *testing.T) {
 		})
 	}
 }
+
+func TestNetwork(t *testing.T) {
+	for visitor, want := range map[string]string{
+		"192.0.2.7": "192.0.2.7", "unknown": "unknown", "2001:db8:1:2::/64": "2001:db8:1::/48", "2001:db8:1:ffff::/64": "2001:db8:1::/48",
+	} {
+		if got := Network(visitor); got != want {
+			t.Errorf("Network(%q) = %q, want %q", visitor, got, want)
+		}
+	}
+}

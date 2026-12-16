@@ -103,3 +103,44 @@ func TestFramePage(t *testing.T) {
 		t.Errorf("policy = %q", policy)
 	}
 }
+
+// TestMadeIsSavedFirst checks that a site from a template does not go live without its answers.
+func TestMadeIsSavedFirst(t *testing.T) {
+	b := loggedIn(t)
+	site := b.makeSite("", "one", madeText)
+	dir := filepath.Join(b.dir, "admin", "made", site.ID)
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	var d draftAnswer
+	b.answer(b.ask("POST", "drafts", `{"site":"`+site.ID+`","empty":true}`), &d)
+	draft := "drafts/" + d.ID
+	b.says(b.put(draft+"/files/index.html", "two"), 200)
+	b.says(b.put(draft+"/made", strings.Replace(madeText, "Party", "Dinner", 1)), 200)
+	b.says(b.ask("POST", draft+"/publish", `{"anyway":true}`), 500)
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if b.file(site.ID, "index.html") != "one" {
+		t.Error("the files went live without their answers")
+	}
+	b.says(b.ask("POST", draft+"/publish", `{"anyway":true}`), 200) // nothing was lost, so it works now
+	b.says(b.get("/api/sites/"+site.ID+"/made"), 200, "Dinner")
+}
+
+// TestMadeFromOlderVersion checks that old answers do not replace newer files without a question.
+func TestMadeFromOlderVersion(t *testing.T) {
+	b := loggedIn(t)
+	site := b.makeSite("", "one", madeText)
+	b.makeSite(site.ID, "two", madeText) // in another tab
+	var d draftAnswer
+	b.answer(b.ask("POST", "drafts", `{"site":"`+site.ID+`","empty":true,"version":"`+site.Version+`"}`), &d)
+	draft := "drafts/" + d.ID
+	b.says(b.put(draft+"/files/index.html", "three"), 200)
+	b.says(b.put(draft+"/made", madeText), 200)
+	b.says(b.ask("POST", draft+"/publish", `{"anyway":true}`), 200, `"kind":"newer"`)
+	if b.file(site.ID, "index.html") != "two" {
+		t.Error("newer files were replaced")
+	}
+	b.says(b.ask("POST", draft+"/publish", `{"anyway":true,"replace":true}`), 200, `"site":`)
+}

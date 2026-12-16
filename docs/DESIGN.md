@@ -203,13 +203,13 @@ There is one owner and one password, with no username.
 - **Password:** at least 8 characters, hashed with scrypt.
 - **Session:** a signed cookie that lasts 30 days. It is `HttpOnly`, `SameSite=Strict` and `Secure`, with the `__Host-` prefix so a site cannot overwrite it.
 - **Logging out** replaces the signing key, which logs out every device. Changing the password does the same.
-- **Limits:** 5 wrong passwords per address in 15 minutes.
+- **Limits:** 5 wrong passwords per address in 15 minutes, and 25 from one large IPv6 network (a /48). Someone who is not logged in has 30 seconds to finish a request.
 
 **Accepted risk:** until the password is created, anyone who finds the admin address could create it first. The owner would notice, because they would see a login page instead, and no sites exist yet to lose. `forget-password` takes the admin back; any site they did not make should be deleted too. The install guide says to open the admin straight after starting it. If two people submit the page together, only the first is accepted.
 
 **Protecting requests**
 
-- **Every change** must be a `POST` whose `Origin` matches the admin's address. `SameSite` alone is not enough, because the two hostnames belong to the same site.
+- **Every change** needs an `Origin` that matches the admin's address. `SameSite` alone is not enough, because the two hostnames belong to the same site.
 - **Headers:** a strict `Content-Security-Policy` with no inline scripts or styles, and `frame-ancestors 'none'`. The only outside address in it is the share address, for previews.
 - **Text:** the browser app builds every page with one function that escapes what it is given. A name or an answer can never become part of the page.
 
@@ -330,7 +330,9 @@ https://share.example.com/p/<what>.<until>.<signature>/
 
 **A template that is being filled in or written** exists only in the browser, and has to follow the typing. It is shown in `/frame`:
 
-- The page has a policy of its own: `sandbox allow-scripts`, no network at all. The browser gives it an origin that belongs to nobody. It has no cookies, cannot read the page around it and cannot ask the server for anything.
+- The page has a policy of its own: `sandbox allow-scripts`, and it may load nothing. The browser gives it an origin that belongs to nobody. It has no cookies, cannot read the page around it and cannot ask the server for anything.
+- A template can name any picture or file, so a name never becomes an address by itself. The app sends only example pictures that the server listed, and writes every name in an address so that it cannot lead elsewhere.
+- A browser still has ways out that no policy closes, such as video-call connections. A script in a template that somebody else made could therefore send out what is typed into that template, and nothing more.
 - The app sends it the finished page, the style, the script and the pictures as a message. Only the body changes while typing, so it does not flash.
 
 **What was tested** (16 December 2026, throwaway servers with these headers and a `SameSite=Strict` login cookie, in Chromium 145 and in WebKit on macOS): in both kinds, scripts ran, pictures and styles loaded, reading the admin page was blocked, and no login cookie was sent. For a site, JavaScript modules, `fetch`, `localStorage` and root links worked, and moving the owner's tab was blocked.
@@ -478,9 +480,10 @@ The page uses a very small language: `{{name}}` is an answer, `{{#name}}...{{/na
 
 - **The browser makes the page,** with one small renderer. The preview and the published site therefore cannot differ. The finished files go through the same check and publishing as an upload.
 - Photos are made smaller in the browser first, which also removes where they were taken.
-- What the owner typed for a new site is kept in the browser until it is published, photos too. "Start over" goes back to the example.
+- What the owner typed for a new site is kept in the browser until it is published, photos too. The page says when a browser cannot keep it, and then asks before the owner leaves. "Start over" goes back to the example.
 - Example pictures are drawings, and are marked as examples. They are only for the preview and are never published.
-- Each site made from a template keeps **its own copy of that template** and the answers, in `data/admin/made/`. Changing or deleting the template never touches the site, and its answers can always be edited. They belong to one version of the files, so "Undo" also brings back the answers from before, and uploading other files turns it into an ordinary site.
+- Each site made from a template keeps **its own copy of that template** and the answers, in `data/admin/made/`. Changing or deleting the template never touches the site, and its answers can always be edited. They are stored before that version goes live and belong to it, so "Undo" also brings back the answers from before, and uploading other files turns it into an ordinary site.
+- If the site got other files while its answers were open, the owner is asked before those are replaced.
 
 ### 7.3 The owner's own
 
@@ -489,7 +492,7 @@ The page uses a very small language: `{{name}}` is an answer, `{{#name}}...{{/na
 - The name is only a label. A template is known by its id, and two can have the same name.
 - The editor has three parts: page, style and questions. A mistake is named with its line, the preview keeps the last version that worked, and saving waits until it is fixed.
 - The seven that are included cannot be changed, because an update would undo it. A copy can.
-- They are kept in `data/admin/templates/<id>/`, up to 20 MB each.
+- They are kept in `data/admin/templates/<id>/`, up to 20 MB each with pictures and 2 MB without. A change is put in place as a whole; if it stops halfway, the template from before comes back.
 
 ## 8. Opens
 
@@ -684,7 +687,7 @@ The setup is in [compose.yaml](../compose.yaml), and [INSTALL.md](./INSTALL.md) 
 | `DATA_DIR` | Both | The data folder, default `/data` |
 | `SHARE_URL` | Admin | Only for older installations: the first value of the share address |
 
-- **Updating** from a version before this design needs the new `compose.yaml`, because of the `opens` folder. The share address is taken over from `.env`, and the sites and links stay as they are.
+- **Updating** from a version before this design needs the new `compose.yaml`, because of the `opens` folder. The share address is taken over from `.env`, and the sites and links stay as they are. An upload that was never finished is dropped.
 
 ## 14. What this protects against
 
@@ -695,13 +698,14 @@ The setup is in [compose.yaml](../compose.yaml), and [INSTALL.md](./INSTALL.md) 
 | A link reaches the wrong person | The gate stops them, or the owner makes a new link |
 | Someone guesses answers | Slowed down; an easy answer can still be guessed |
 | A bad script in a site | Cannot reach the admin, not even in a preview; could affect other sites |
-| A bad script in a template | Cannot reach the admin or the network while it is filled in; on the published site it is like any script |
+| A bad script in a template | Cannot reach the admin. It could send out what is typed into that template; on the published site it is like any script |
 | A harmful ZIP | Rejected during extraction |
 | Someone breaks into the client | Can read sites, drafts and answer hashes, and write wrong counts; cannot change sites or reach the owner's login |
 | Someone who can open a site shares its contents | Not prevented |
 
 ## 15. Tests that matter
 
+- **Interrupted work:** typing, photos, drafts, templates and counts survive a reload, a failed write, a second tab and a stop halfway.
 - **Uploads:** one test file per rule in section 6.2, and a failed replacement leaves the site working.
 - **Checks:** each warning appears when it should; a fix changes only root links whose file exists; the copied text contains no link or answer.
 - **Paths:** encoded and double-encoded `..`, and names with accents, non-Latin letters and spaces.
@@ -712,7 +716,7 @@ The setup is in [compose.yaml](../compose.yaml), and [INSTALL.md](./INSTALL.md) 
 - **Admin:** a request from the client's origin is refused, every address needs the login, and a share address with the admin's hostname is refused.
 - **Previews:** an expired or changed address fails; one site's address does not open another; a preview is not counted.
 - **Drafts:** file names follow the upload rules; a draft is not published over newer files; undo brings back files, icon and answers.
-- **Templates:** answers with HTML, scripts and unsafe links come out harmless, in every design; a changed or deleted template leaves its sites as they were.
+- **Templates:** answers with HTML, scripts and unsafe links come out harmless, in every design; a hostile template gets nothing from the admin and changes nothing there; a changed or deleted template leaves its sites as they were.
 - **Opens:** what counts and what does not; a damaged or huge counts file is ignored.
 - **The browser app:** every page at phone, tablet and computer size, light and dark, by keyboard, and without a single breach of its `Content-Security-Policy`.
 - **Updating:** the data of an older version opens with nothing lost.

@@ -159,13 +159,19 @@ func TestBadTemplates(t *testing.T) {
 		"group of questions":    cardZip(t, strings.Replace(cardInfo, `"groups":[{`, `"groups":[],"x":[{`, 1)),
 		"added can’t be part":   cardZip(t, cardInfo, file{name: "added", text: "x"}),
 		"damaged or incomplete": []byte("PK\x03\x04 broken"),
+		// A name that a browser could read as another address, and texts that would keep it busy.
+		"settings can’t be part":  cardZip(t, cardInfo, file{name: "%2e%2e/%2e%2e/settings", text: "{}"}),
+		"photo}} is never closed": zipOf(t, file{name: "template.json", text: cardInfo}, file{name: "index.html", text: strings.Repeat("{{#photo}}", 9)}),
+		"isn’t open":              cardZip(t, cardInfo, file{name: "a.txt", text: "{{/title}}"}),
+		"don’t fit the page":      cardZip(t, cardInfo, file{name: "a.txt", text: "{{#a}}{{#b}}{{#c}}{{#d}}{{#e}}{{#f}}{{#g}}{{#h}}{{#i}}{{#j}}{{#k}}"}),
+		"list of columns":         cardZip(t, strings.Replace(cardInfo, `"questions":[{`, `"questions":[{"key":"r","type":"rows","item":"x","cols":[{"key":"a","type":"photo"}],"sample":[null]},{`, 1)),
 	} {
 		b.says(b.form("templates/upload", "file", "a.zip", data), 422, want)
 	}
 	b.says(b.form("templates/upload", "file", "a.html", []byte("x")), 422, "Choose a ZIP file")
 	b.says(b.form("templates/upload", "file", "a.zip", bytes.Repeat([]byte("x"), 3<<20)), 422, "too large")
 	b.says(b.ask("POST", "templates", `{"name":"A","page":" ","styles":[["a","A"]],"groups":[{"name":"B","questions":[{"key":"t","type":"text"}]}]}`), 422, "empty")
-	b.says(b.ask("POST", "templates", `{"name":"A","page":"`+strings.Repeat("x", maxTemplateText)+`"}`), 422, "too long")
+	b.says(b.ask("POST", "templates", `{"name":"A","page":"`+strings.Repeat("x", maxTemplateText+1)+`"}`), 422, "too long")
 	b.says(b.ask("POST", "templates", `{"name":"A","page":"x","from":"../../owner","styles":[["a","A"]],"groups":[{"name":"B","questions":[{"key":"t","type":"text"}]}]}`), 404)
 	if len(b.own()) != 0 || b.templateFolders() != 0 {
 		t.Errorf("%d templates, %d folders", len(b.own()), b.templateFolders())
@@ -203,4 +209,40 @@ func TestDownloadIsComplete(t *testing.T) {
 		}
 	}
 	b.addTemplate(data)
+}
+
+const smallSave = `{"name":"New","page":"new","styles":[["a","A"]],"groups":[{"name":"B","questions":[{"key":"t","type":"text"}]}]}`
+
+// TestStoppedSave checks that a template is there after a change that failed or stopped halfway.
+func TestStoppedSave(t *testing.T) {
+	b := loggedIn(t)
+	id := b.addTemplate(cardZip(t, cardInfo))
+	dir := filepath.Join(b.dir, "admin", "templates")
+	// Stopped between taking the old one away and putting the new one in its place.
+	if err := os.Rename(filepath.Join(dir, id), filepath.Join(dir, backupTemplate+id)); err != nil {
+		t.Fatal(err)
+	}
+	b.restart()
+	if own := b.own(); len(own) != 1 || own[0].ID != id || own[0].Name != "Recipe" {
+		t.Fatalf("after a stop: %+v", own)
+	}
+	// Stopped after that: the new one counts.
+	if err := os.CopyFS(filepath.Join(dir, backupTemplate+id), os.DirFS(filepath.Join(dir, id))); err != nil {
+		t.Fatal(err)
+	}
+	b.says(b.ask("PUT", "templates/"+id, smallSave), 200)
+	b.restart()
+	if own := b.own(); len(own) != 1 || own[0].Name != "New" || b.templateFolders() != 1 {
+		t.Errorf("after a later stop: %+v, %d folders", own, b.templateFolders())
+	}
+}
+
+// TestLargeTemplate checks that what can be uploaded can also be changed.
+func TestLargeTemplate(t *testing.T) {
+	b := loggedIn(t)
+	long := strings.Repeat("x\n", 450<<10)
+	id := b.addTemplate(cardZip(t, cardInfo, file{name: "page.js", text: long}, file{name: "more.txt", text: long}))
+	body, _ := json.Marshal(map[string]any{"name": "Large", "page": long, "css": long[:len(long)-100], "styles": [][2]string{{"a", "A"}}, "groups": json.RawMessage(`[{"name":"B","questions":[{"key":"t","type":"text"}]}]`)})
+	b.says(b.ask("PUT", "templates/"+id, string(body)), 200)
+	b.says(b.form("templates/upload", "file", "a.zip", cardZip(t, cardInfo, file{name: "page.js", text: long}, file{name: "more.txt", text: long}, file{name: "third.txt", text: long})), 422, "too long")
 }
