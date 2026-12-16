@@ -1,0 +1,519 @@
+package admin
+
+import (
+	"bytes"
+	"encoding/json"
+	"html"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"static-share/internal/config"
+	"static-share/internal/store"
+)
+
+const password = "four random words here"
+
+type browser struct {
+	t      *testing.T
+	h      *Handler
+	dir    string
+	cookie *http.Cookie
+}
+
+func newBrowser(t *testing.T) *browser {
+	t.Helper()
+	b := &browser{t: t, dir: t.TempDir()}
+	b.restart()
+	return b
+}
+
+// restart opens the data folder again, as a new container would.
+func (b *browser) restart() {
+	b.t.Helper()
+	s, err := store.Open(b.dir)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	b.t.Cleanup(func() { s.Close() })
+	share, _ := url.Parse("https://share.example.com")
+	admin, _ := url.Parse("https://share-admin.example.com")
+	if b.h, err = New(&config.Config{ShareURL: share, AdminURL: admin, MaxUpload: 1 << 20}, s); err != nil {
+		b.t.Fatal(err)
+	}
+}
+
+func (b *browser) send(r *http.Request) *httptest.ResponseRecorder {
+	b.t.Helper()
+	if b.cookie != nil {
+		r.AddCookie(b.cookie)
+	}
+	w := httptest.NewRecorder()
+	b.h.ServeHTTP(w, r)
+	for _, c := range w.Result().Cookies() {
+		b.cookie = c
+	}
+	return w
+}
+
+func (b *browser) get(path string) *httptest.ResponseRecorder {
+	b.t.Helper()
+	return b.send(httptest.NewRequest("GET", "https://share-admin.example.com"+path, nil))
+}
+
+func (b *browser) post(path string, fields ...string) *httptest.ResponseRecorder {
+	b.t.Helper()
+	form := url.Values{}
+	for i := 0; i < len(fields); i += 2 {
+		form.Set(fields[i], fields[i+1])
+	}
+	r := httptest.NewRequest("POST", "https://share-admin.example.com"+path, strings.NewReader(form.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("Origin", "https://share-admin.example.com")
+	return b.send(r)
+}
+
+func (b *browser) upload(path, fileName string, data []byte, fields ...string) *httptest.ResponseRecorder {
+	b.t.Helper()
+	var body bytes.Buffer
+	m := multipart.NewWriter(&body)
+	if fileName != "" {
+		w, _ := m.CreateFormFile("file", fileName)
+		w.Write(data)
+	}
+	for i := 0; i < len(fields); i += 2 {
+		m.WriteField(fields[i], fields[i+1])
+	}
+	m.Close()
+	r := httptest.NewRequest("POST", "https://share-admin.example.com"+path, &body)
+	r.Header.Set("Content-Type", m.FormDataContentType())
+	r.Header.Set("Origin", "https://share-admin.example.com")
+	return b.send(r)
+}
+
+func (b *browser) goesTo(w *httptest.ResponseRecorder, pattern string) string {
+	b.t.Helper()
+	got := w.Header().Get("Location")
+	if w.Code != http.StatusSeeOther || !regexp.MustCompile("^"+pattern+"$").MatchString(got) {
+		b.t.Fatalf("got %d to %q, want %s\n%s", w.Code, got, pattern, w.Body)
+	}
+	return got
+}
+
+func (b *browser) shows(w *httptest.ResponseRecorder, status int, texts ...string) {
+	b.t.Helper()
+	if w.Code != status {
+		b.t.Fatalf("status = %d, want %d\n%s", w.Code, status, w.Body)
+	}
+	page := html.UnescapeString(w.Body.String())
+	for _, text := range texts {
+		if !strings.Contains(page, text) {
+			b.t.Fatalf("the page does not show %q\n%s", text, page)
+		}
+	}
+}
+
+func (b *browser) cards() []*store.Card {
+	b.t.Helper()
+	cards, err := b.h.cards.List()
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	return cards
+}
+
+func (b *browser) file(c *store.Card, name string) string {
+	b.t.Helper()
+	files, err := b.h.cards.Files(c)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	defer files.Close()
+	data, err := files.ReadFile(name)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	return string(data)
+}
+
+func (b *browser) staged() int {
+	entries, _ := os.ReadDir(filepath.Join(b.dir, "admin", "staging"))
+	return len(entries)
+}
+
+func loggedIn(t *testing.T) *browser {
+	t.Helper()
+	b := newBrowser(t)
+	b.goesTo(b.post("/setup", "password", password, "again", password), "/")
+	return b
+}
+
+func TestSetup(t *testing.T) {
+	b := newBrowser(t)
+	for _, path := range []string{"/", "/login", "/settings", "/cards/new"} {
+		b.goesTo(b.get(path), "/setup")
+	}
+	b.shows(b.get("/setup"), 200, "Create your password")
+	b.shows(b.post("/setup", "password", "short", "again", "short"), 422, "at least 12")
+	b.shows(b.post("/setup", "password", password, "again", password+"x"), 422, "not the same")
+	b.goesTo(b.post("/setup", "password", password, "again", password), "/")
+	b.shows(b.get("/"), 200, "no cards yet")
+
+	c := b.cookie
+	if c.Name != "__Host-owner" || !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteStrictMode || c.Path != "/" || c.Domain != "" {
+		t.Errorf("cookie = %+v", c)
+	}
+	b.cookie = nil
+	b.goesTo(b.get("/setup"), "/")
+	b.goesTo(b.post("/setup", "password", "another password", "again", "another password"), "/")
+	b.shows(b.post("/login", "password", "another password"), 422, "not right")
+	b.goesTo(b.post("/login", "password", password), "/")
+}
+
+func TestSetupOnlyOnce(t *testing.T) {
+	b := newBrowser(t)
+	var wins int
+	var mu sync.Mutex
+	var group sync.WaitGroup
+	for range 8 {
+		group.Go(func() {
+			if _, err := b.h.owner.create(password); err == nil {
+				mu.Lock()
+				wins++
+				mu.Unlock()
+			}
+		})
+	}
+	group.Wait()
+	if wins != 1 {
+		t.Errorf("%d setups succeeded", wins)
+	}
+}
+
+func TestForgottenPassword(t *testing.T) {
+	b := loggedIn(t)
+	b.goesTo(b.upload("/cards", "a.html", []byte("hi")), "/cards/.+")
+	if err := os.Remove(filepath.Join(b.dir, "admin", "owner.json")); err != nil {
+		t.Fatal(err)
+	}
+	b.goesTo(b.get("/"), "/setup")
+	b.goesTo(b.post("/setup", "password", "a brand new password", "again", "a brand new password"), "/")
+	if len(b.cards()) != 1 {
+		t.Error("the card is gone")
+	}
+}
+
+func TestLoginIsNeeded(t *testing.T) {
+	b := loggedIn(t)
+	b.goesTo(b.upload("/cards", "a.html", []byte("hi")), "/cards/.+")
+	id := b.cards()[0].ID
+	good := b.cookie
+	forged := *good
+	forged.Value = "9" + good.Value
+	for name, cookie := range map[string]*http.Cookie{"none": nil, "forged": &forged} {
+		for _, path := range []string{"/", "/settings", "/cards/new", "/cards/" + id, "/uploads/x", "/nothing"} {
+			b.cookie = cookie
+			b.goesTo(b.get(path), "/login")
+		}
+		for _, path := range []string{"/cards", "/logout", "/settings/password", "/cards/" + id + "/delete", "/cards/" + id + "/new-link", "/uploads/x/publish"} {
+			b.cookie = cookie
+			b.goesTo(b.post(path), "/login")
+		}
+		_ = name
+	}
+	if len(b.cards()) != 1 {
+		t.Error("a request without a login deleted the card")
+	}
+}
+
+func TestOtherOriginsAreRefused(t *testing.T) {
+	b := loggedIn(t)
+	for _, origin := range []string{"", "null", "https://share.example.com", "http://share-admin.example.com", "https://share-admin.example.com.evil.example"} {
+		r := httptest.NewRequest("POST", "https://share-admin.example.com/logout", nil)
+		if origin != "" {
+			r.Header.Set("Origin", origin)
+		}
+		if w := b.send(r); w.Code != http.StatusForbidden {
+			t.Errorf("origin %q: status = %d", origin, w.Code)
+		}
+	}
+	b.shows(b.get("/"), 200)
+}
+
+func TestLoginLimit(t *testing.T) {
+	b := loggedIn(t)
+	b.cookie = nil
+	for range 10 { // right passwords do not count
+		b.goesTo(b.post("/login", "password", password), "/")
+		b.cookie = nil
+	}
+	for range 5 {
+		b.shows(b.post("/login", "password", "wrong"), 422)
+	}
+	b.shows(b.post("/login", "password", password), 429, "Wait 15 minutes")
+}
+
+func TestPasswordChangeAndLogout(t *testing.T) {
+	b := loggedIn(t)
+	other := b.cookie
+	b.shows(b.post("/settings/password", "current", "wrong", "password", "a brand new password", "again", "a brand new password"), 422, "not right")
+	b.shows(b.post("/settings/password", "current", password, "password", "short", "again", "short"), 422, "at least 12")
+	b.goesTo(b.post("/settings/password", "current", password, "password", "a brand new password", "again", "a brand new password"), `/settings\?done=password`)
+	b.shows(b.get("/settings?done=password"), 200, "was changed")
+
+	mine := b.cookie
+	b.cookie = other
+	b.goesTo(b.get("/"), "/login")
+	b.cookie = mine
+	b.goesTo(b.post("/logout"), "/login")
+	b.cookie = mine
+	b.goesTo(b.get("/"), "/login")
+	b.goesTo(b.post("/login", "password", "a brand new password"), "/")
+}
+
+func TestCreateCard(t *testing.T) {
+	b := loggedIn(t)
+	b.shows(b.get("/cards/new"), 200, "Up to 1 MB")
+	page := b.goesTo(b.upload("/cards", "Birthday.html", []byte("<p>hi"), "name", " My\ncard ", "alias", "Happy Birthday"), `/cards/[0-9a-f]{16}\?done=created`)
+	b.shows(b.get(page), 200, "Your card is ready", "My card", "https://share.example.com/s/happy-birthday")
+	b.goesTo(b.upload("/cards", "Second card.zip", zipOf(t, file{name: "index.html", text: "x"})), `/cards/.+\?done=created`)
+	b.shows(b.get("/"), 200, "My card", "Second card")
+	if b.staged() != 0 {
+		t.Error("the staging folder is not empty")
+	}
+
+	b.shows(b.upload("/cards", "", nil), 422, "Choose a file first")
+	b.shows(b.upload("/cards", "a.pdf", []byte("x"), "name", "Kept name"), 422, "Choose a ZIP file", "Kept name")
+	b.shows(b.upload("/cards", "a.html", []byte("x"), "alias", "no/slash"), 422, "3 to 40 letters")
+	b.shows(b.upload("/cards", "a.html", []byte("x"), "alias", "happy-birthday"), 422, "“My card”")
+	b.shows(b.upload("/cards", "a.html", bytes.Repeat([]byte("x"), 3<<20)), 422, "too large. The limit is 1 MB")
+	if b.staged() != 0 || len(b.cards()) != 2 {
+		t.Error("a refused upload left something behind")
+	}
+}
+
+// TestUploadWithoutLength covers a body whose size is not announced.
+func TestUploadWithoutLength(t *testing.T) {
+	b := loggedIn(t)
+	var body bytes.Buffer
+	m := multipart.NewWriter(&body)
+	w, _ := m.CreateFormFile("file", "a.html")
+	w.Write(bytes.Repeat([]byte("x"), 3<<20))
+	m.Close()
+	r := httptest.NewRequest("POST", "https://share-admin.example.com/cards", io.MultiReader(&body))
+	r.ContentLength = -1
+	r.Header.Set("Content-Type", m.FormDataContentType())
+	r.Header.Set("Origin", "https://share-admin.example.com")
+	r.Header.Set("Accept", "application/json")
+	got := b.send(r)
+	var answer map[string]string
+	if err := json.Unmarshal(got.Body.Bytes(), &answer); err != nil || !strings.Contains(answer["error"], "too large") {
+		t.Errorf("got %d %s", got.Code, got.Body)
+	}
+	if b.staged() != 0 {
+		t.Error("the staging folder is not empty")
+	}
+}
+
+func problemZip(t *testing.T) []byte {
+	return zipOf(t, file{name: "index.html", text: `<img src="/a.png"><img src="/gone.png">`}, file{name: "a.png"})
+}
+
+func TestFixAndPublish(t *testing.T) {
+	b := loggedIn(t)
+	check := b.goesTo(b.upload("/cards", "a.zip", problemZip(t), "name", "Card", "alias", "my-card"), "/uploads/[0-9a-f]{16}")
+	b.shows(b.get(check), 200, "not live yet", "Fix links for me", "Publish as is", "/gone.png", "Files in the ZIP: a.png, index.html")
+	if len(b.cards()) != 0 {
+		t.Fatal("the card is already live")
+	}
+	b.shows(b.get("/"), 200, "waiting for your decision")
+	b.goesTo(b.post(check+"/fix"), check)
+	w := b.get(check)
+	b.shows(w, 200, "1 link was fixed", "/gone.png")
+	if strings.Contains(w.Body.String(), "Fix links for me") {
+		t.Error("the fix is still offered")
+	}
+	b.goesTo(b.post(check+"/publish"), `/cards/.+\?done=created`)
+	b.goesTo(b.post(check+"/publish"), "/") // a double click
+	cards := b.cards()
+	if len(cards) != 1 || cards[0].Alias != "my-card" {
+		t.Fatalf("cards = %+v", cards)
+	}
+	if got := b.file(cards[0], "index.html"); got != `<img src="a.png"><img src="/gone.png">` {
+		t.Errorf("index.html = %s", got)
+	}
+}
+
+func TestPublishAsIs(t *testing.T) {
+	b := loggedIn(t)
+	check := b.goesTo(b.upload("/cards", "a.zip", problemZip(t)), "/uploads/.+")
+	b.goesTo(b.post(check+"/publish"), `/cards/.+\?done=created`)
+	if got := b.file(b.cards()[0], "index.html"); !strings.Contains(got, `"/a.png"`) {
+		t.Errorf("the file was changed: %s", got)
+	}
+}
+
+func TestAIDetailsHoldNoLink(t *testing.T) {
+	b := loggedIn(t)
+	b.goesTo(b.upload("/cards", "a.zip", problemZip(t), "name", "Secret name", "alias", "secret-alias"), "/uploads/.+")
+	text := b.h.uploads.waiting()[0].Report.ForAI()
+	for _, secret := range []string{"Secret name", "secret-alias", "share.example.com"} {
+		if strings.Contains(text, secret) {
+			t.Errorf("the text holds %q", secret)
+		}
+	}
+}
+
+func TestReplace(t *testing.T) {
+	b := loggedIn(t)
+	b.goesTo(b.upload("/cards", "a.html", []byte("first")), "/cards/.+")
+	card := b.cards()[0]
+	base := "/cards/" + card.ID
+
+	b.shows(b.upload(base+"/files", "a.zip", []byte("broken")), 422, "damaged")
+	check := b.goesTo(b.upload(base+"/files", "a.zip", problemZip(t)), "/uploads/.+")
+	if got := b.file(b.cards()[0], "index.html"); got != "first" {
+		t.Errorf("the old files are not live any more: %s", got)
+	}
+	b.goesTo(b.post(check+"/cancel"), base+`\?done=canceled`)
+	b.goesTo(b.upload(base+"/files", "a.html", []byte("second")), base+`\?done=replaced`)
+	after := b.cards()[0]
+	if b.file(after, "index.html") != "second" || after.Token != card.Token {
+		t.Errorf("card = %+v", after)
+	}
+}
+
+func TestRecheck(t *testing.T) {
+	b := loggedIn(t)
+	b.goesTo(b.upload("/cards", "a.html", []byte("fine")), "/cards/.+")
+	base := "/cards/" + b.cards()[0].ID
+	b.goesTo(b.post(base+"/check"), base+`\?done=checked`)
+
+	b.goesTo(b.post(b.goesTo(b.upload(base+"/files", "a.zip", problemZip(t)), "/uploads/.+")+"/publish"), base+".*")
+	check := b.goesTo(b.post(base+"/check"), "/uploads/.+")
+	b.shows(b.get(check), 200, "This card is live", "Back")
+	b.goesTo(b.post(check+"/fix"), check)
+	b.goesTo(b.post(check+"/publish"), base+`\?done=replaced`)
+	if got := b.file(b.cards()[0], "index.html"); !strings.Contains(got, `"a.png"`) {
+		t.Errorf("index.html = %s", got)
+	}
+
+	// A fix made from older files must not undo a newer upload.
+	b.goesTo(b.post(b.goesTo(b.upload(base+"/files", "a.zip", problemZip(t)), "/uploads/.+")+"/publish"), base+".*")
+	check = b.goesTo(b.post(base+"/check"), "/uploads/.+")
+	b.goesTo(b.post(check+"/fix"), check)
+	b.goesTo(b.upload(base+"/files", "a.html", []byte("newer")), base+".*")
+	b.shows(b.post(check+"/publish"), 422, "Check the card again")
+	if got := b.file(b.cards()[0], "index.html"); got != "newer" {
+		t.Errorf("index.html = %s", got)
+	}
+}
+
+func TestCardSettings(t *testing.T) {
+	b := loggedIn(t)
+	b.goesTo(b.upload("/cards", "a.html", []byte("x"), "name", "One"), "/cards/.+")
+	one := b.cards()[0]
+	b.goesTo(b.upload("/cards", "a.html", []byte("x"), "name", "Two", "alias", "christmas"), "/cards/.+")
+	base := "/cards/" + one.ID
+	saved := base + `\?done=saved`
+	now := func() *store.Card {
+		c, err := b.h.cards.Get(one.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+
+	b.goesTo(b.post(base+"/settings", "change", "name", "name", "<b>New</b>"), saved)
+	if w := b.get(base); strings.Contains(w.Body.String(), "<b>New") {
+		t.Error("the name is not escaped")
+	}
+	b.shows(b.post(base+"/settings", "change", "name", "name", " "), 422, "Give the card a name")
+	b.shows(b.post(base+"/settings", "change", "nothing"), 422)
+
+	b.shows(b.post(base+"/settings", "change", "alias", "alias", "christmas"), 422, "“Two”", "Move it here")
+	if now().Alias != "" {
+		t.Error("the alias moved without asking")
+	}
+	b.goesTo(b.post(base+"/settings", "change", "alias", "alias", "christmas", "move", "yes"), saved)
+	if now().Alias != "christmas" {
+		t.Error("the alias did not move")
+	}
+
+	b.goesTo(b.post(base+"/settings", "change", "off"), base+`\?done=off`)
+	b.shows(b.get(base), 200, "This card is off")
+	b.goesTo(b.post(base+"/settings", "change", "on"), base+`\?done=on`)
+
+	b.goesTo(b.post(base+"/new-link"), base+`\?done=new-link`)
+	if c := now(); c.Token == one.Token || c.Alias != "christmas" {
+		t.Errorf("card = %+v", c)
+	}
+	b.goesTo(b.post(base+"/new-link", "drop-alias", "yes"), base+`\?done=new-link`)
+	if now().Alias != "" {
+		t.Error("the alias was kept")
+	}
+
+	b.goesTo(b.post(base+"/delete"), `/\?done=deleted`)
+	b.shows(b.get(base), 404)
+	b.shows(b.post(base+"/delete"), 404)
+	if len(b.cards()) != 1 {
+		t.Error("want one card left")
+	}
+}
+
+func TestUploadsAreCleared(t *testing.T) {
+	b := loggedIn(t)
+	old := strings.TrimPrefix(b.goesTo(b.upload("/cards", "a.zip", problemZip(t)), "/uploads/.+"), "/uploads/")
+	fresh := b.goesTo(b.upload("/cards", "a.zip", problemZip(t)), "/uploads/.+")
+	if err := os.MkdirAll(filepath.Join(b.dir, "admin", "staging", "00000000000000aa", "files"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	up, err := b.h.uploads.get(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	up.CreatedAt = up.CreatedAt.Add(-uploadLife - time.Minute)
+	if err := b.h.uploads.write(up); err != nil {
+		t.Fatal(err)
+	}
+	b.h.ClearUploads()
+	if b.staged() != 2 {
+		t.Errorf("%d folders left, want the fresh upload and the unfinished one", b.staged())
+	}
+	b.restart()
+	if b.staged() != 1 {
+		t.Errorf("%d folders left after a restart, want the fresh upload", b.staged())
+	}
+	b.shows(b.get(fresh), 200, "Fix links for me")
+}
+
+func TestHeadersAndStatic(t *testing.T) {
+	b := newBrowser(t)
+	w := b.get("/setup")
+	if policy := w.Header().Get("Content-Security-Policy"); !strings.Contains(policy, "frame-ancestors 'none'") || strings.Contains(policy, "unsafe") {
+		t.Errorf("policy = %q", policy)
+	}
+	if strings.Contains(w.Body.String(), "<style") || strings.Contains(w.Body.String(), "style=") {
+		t.Error("the page has inline styles, which the policy blocks")
+	}
+	for _, m := range regexp.MustCompile(`"(/static/[^"]+)"`).FindAllStringSubmatch(w.Body.String(), -1) {
+		if w := b.get(html.UnescapeString(m[1])); w.Code != 200 || !strings.Contains(w.Header().Get("Cache-Control"), "immutable") {
+			t.Errorf("%s: %d %q", m[1], w.Code, w.Header().Get("Cache-Control"))
+		}
+	}
+	if w := b.get("/static/../pages/login.html"); w.Code == 200 {
+		t.Error("a page's source can be read")
+	}
+	if w := b.get("/healthz"); w.Code != 200 {
+		t.Errorf("health: %d", w.Code)
+	}
+}

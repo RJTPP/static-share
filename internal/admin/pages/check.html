@@ -1,0 +1,27 @@
+{{define "title"}}Check {{.Upload.Name}}{{end}}
+{{define "problems"}}<details><summary>Show where</summary><ul>{{range .}}<li>{{.File}}, line {{.Line}}: <code>{{.Link}}</code></li>{{end}}</ul></details>{{end}}
+{{define "body"}}{{$up := .Upload}}{{$action := printf "/uploads/%s/" $up.ID}}
+<h1>Check “{{$up.Name}}”</h1>
+<p>{{if $up.Recheck}}This card is live. Nothing changes unless you publish a fix.{{else if $up.CardID}}The new files are not live yet. Visitors still see the old ones.{{else}}This card is not live yet.{{end}}</p>
+
+{{if $up.Fixed}}<section class="notice"><h2>{{len $up.Changes}} {{if eq (len $up.Changes) 1}}link was{{else}}links were{{end}} fixed</h2>
+<details><summary>Show what changed</summary><ul>{{range .Changes}}<li>{{.File}}, line {{.Line}}: <code>{{.From}}</code> is now <code>{{.To}}</code></li>{{end}}</ul></details></section>{{end}}
+
+{{if or .Fixable .Script}}<section><h2>This card may not look right on every phone</h2>
+{{with .Fixable}}<p>Some links start with “/”. They may not find their file once the card is shared. The app can fix these for you.</p>{{template "problems" .}}{{end}}
+{{with .Script}}<p>Some links that the app cannot change safely also start with “/”. They may still work. Open the card on a phone before you send it.</p>{{template "problems" .}}{{end}}
+</section>{{end}}
+{{with .Missing}}<section><h2>Some files are missing</h2>
+<p>The card uses files that are not in your upload. Those parts may stay empty.</p>{{template "problems" .}}</section>{{end}}
+{{if and $up.Fixed (not $up.Report.Problems)}}<p>Nothing else was found.</p>{{end}}
+
+<div class="buttons">
+{{if .Fixable}}<form method="post" action="{{$action}}fix"><button>Fix links for me</button></form>{{end}}
+{{if or $up.Fixed (not $up.Recheck)}}<form method="post" action="{{$action}}publish"><button>{{if $up.Fixed}}Publish{{else}}Publish as is{{end}}</button></form>{{end}}
+<form method="post" action="{{$action}}cancel"><button>{{if and $up.Recheck (not $up.Fixed)}}Back{{else}}Cancel{{end}}</button></form>
+</div>
+
+{{if $up.Report.Problems}}<section><h2>Get help from an AI assistant</h2>
+<p>Paste this text into any AI assistant. It explains the problem for you. It includes file names and short pieces of your card, but not its link.</p>
+<p><button type="button" data-copy-from="#for-ai" hidden>Copy details for AI</button></p>
+<details><summary>Show the text</summary><textarea id="for-ai" rows="14" readonly>{{.ForAI}}</textarea></details></section>{{end}}{{end}}

@@ -1,0 +1,46 @@
+{{define "title"}}{{.Card.Name}}{{end}}
+{{define "body"}}{{$action := printf "/cards/%s/" .Card.ID}}
+<h1>{{.Card.Name}}</h1>
+{{template "error" .}}
+{{if .MoveAlias}}<form class="notice" method="post" action="{{$action}}settings">
+<p>Move <strong>{{.MoveAlias}}</strong> to this card? “{{.MoveFrom}}” keeps its permanent link, but loses the readable one.</p>
+<input type="hidden" name="change" value="alias"><input type="hidden" name="alias" value="{{.MoveAlias}}"><input type="hidden" name="move" value="yes">
+<button>Move it here</button></form>{{end}}
+
+<section>
+{{if .Created}}<h2>Your card is ready</h2><p>Open it first, to see it as your visitors will.</p>{{else}}<h2>Link</h2>{{end}}
+{{if .Card.Enabled}}<p class="link">{{.Card.Link}}</p>{{template "link-buttons" .Card}}
+{{if .Card.Alias}}<p class="hint">It forwards to the permanent link: {{.Card.Permanent}}</p>{{end}}
+{{else}}<p>This card is off. Its link shows “This page isn’t available”.</p>{{end}}
+</section>
+
+<section><h2>Files</h2>
+<p class="hint">Changed {{date .Card.UpdatedAt}}</p>
+<form method="post" action="{{$action}}files" enctype="multipart/form-data" data-upload>{{template "file" .}}
+<p class="hint">The link stays the same. The current files stay live until the new ones are ready.</p><button>Replace files</button></form>
+<form method="post" action="{{$action}}check"><button>Check files for problems</button></form></section>
+
+<section><h2>Readable link</h2>
+<form method="post" action="{{$action}}settings"><input type="hidden" name="change" value="alias">
+<label>{{.Base}} <input name="alias" maxlength="60" value="{{.Card.Alias}}" placeholder="happy-birthday" autocapitalize="none" spellcheck="false"></label>
+<p class="hint">Leave it empty to remove it. Anyone who already has the permanent link can still open the card.</p><button>Save</button></form></section>
+
+<section><h2>Name</h2>
+<form method="post" action="{{$action}}settings"><input type="hidden" name="change" value="name">
+<label>Only you see this <input name="name" maxlength="100" value="{{.Card.Name}}" required></label><button>Save</button></form></section>
+
+<section><h2>Turn {{if .Card.Enabled}}off{{else}}on{{end}}</h2>
+<form method="post" action="{{$action}}settings"><input type="hidden" name="change" value="{{if .Card.Enabled}}off{{else}}on{{end}}">
+<p>{{if .Card.Enabled}}The link stops working until you turn the card on again. Nothing is deleted.{{else}}The same link works again.{{end}}</p>
+<button>Turn {{if .Card.Enabled}}off{{else}}on{{end}}</button></form></section>
+
+<section><h2>If the link reached the wrong person</h2>
+<details><summary>Make a new link</summary><form method="post" action="{{$action}}new-link">
+<p>The current link stops working at once for everyone. Send the new one to the people who should have it. Someone who already opened the card may have kept a copy.</p>
+{{if .Card.Alias}}<label class="check"><input type="checkbox" name="drop-alias" value="yes" checked> Also remove the readable link <strong>{{.Card.Alias}}</strong>. If you keep it, anyone who knows it can still open the card.</label>{{end}}
+<button>Make a new link</button></form></details></section>
+
+<section><h2>Delete</h2>
+<details><summary>Delete this card</summary><form method="post" action="{{$action}}delete">
+<p>This deletes “{{.Card.Name}}” and its files. Its link stops working. This cannot be undone.</p>
+<button class="danger">Delete for good</button></form></details></section>{{end}}

@@ -1,0 +1,9 @@
+{{define "title"}}Settings{{end}}
+{{define "body"}}<h1>Settings</h1>
+{{template "error" .}}
+<h2>Change password</h2>
+<form method="post" action="/settings/password">
+<label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
+{{template "new-password" .}}<button>Change password</button></form>
+<h2>Log out</h2>
+<form method="post" action="/logout"><p>This logs out all your devices.</p><button>Log out</button></form>{{end}}

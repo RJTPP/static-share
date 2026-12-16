@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{block "title" .}}static-share{{end}}</title>
+<link rel="stylesheet" href="{{asset "app.css"}}">
+<script src="{{asset "app.js"}}" defer></script>
+</head>
+<body>
+{{block "nav" .}}<nav><a href="/">Your cards</a> <a href="/settings">Settings</a></nav>{{end}}
+<main>
+{{with .Notice}}<p class="notice" role="status">{{.}}</p>{{end}}
+{{template "body" .}}
+</main>
+</body>
+</html>
+{{define "error"}}{{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}{{end}}
+{{define "new-password"}}
+<label>New password <input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="200" required></label>
+<label>Type it again <input type="password" name="again" autocomplete="new-password" minlength="12" maxlength="200" required></label>
+<p class="hint">At least 12 characters. A few random words work well.</p>
+{{end}}
+{{define "file"}}
+<label class="drop" data-drop>Card file
+<input type="file" name="file" accept=".zip,.html,.htm,application/zip,text/html" data-max-mb="{{.MaxMB}}" required>
+<span class="hint">A ZIP file with index.html inside, or a single HTML file. Up to {{.MaxMB}} MB.</span></label>
+<progress max="100" value="0" hidden></progress>
+<p class="error" role="alert" data-error hidden></p>
+{{end}}
+{{define "link-buttons"}}
+<p class="buttons">
+<a class="button" href="{{.Link}}" target="_blank" rel="noopener noreferrer">Open card</a>
+<button type="button" data-copy="{{.Link}}" hidden>Copy link</button>
+<button type="button" data-share="{{.Link}}" hidden>Share</button>
+</p>
+{{end}}

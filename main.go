@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"static-share/internal/admin"
 	"static-share/internal/client"
 	"static-share/internal/config"
 	"static-share/internal/store"
@@ -16,6 +17,7 @@ import (
 const usage = `Usage: static-share <command>
 
   client        serve cards to visitors
+  admin         serve the owner's pages
   healthcheck   ask the server in this container if it is running`
 
 func main() {
@@ -32,6 +34,8 @@ func run(args []string) error {
 	switch args[0] {
 	case "client":
 		return runClient()
+	case "admin":
+		return runAdmin()
 	case "healthcheck":
 		return healthcheck()
 	}
@@ -53,5 +57,33 @@ func runClient() error {
 		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
 		WriteTimeout: time.Hour, // a long video on a slow connection
 		IdleTimeout:  2 * time.Minute,
+	})
+}
+
+func runAdmin() error {
+	cfg, err := config.Admin()
+	if err != nil {
+		return err
+	}
+	cards, err := store.Open(cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	defer cards.Close()
+	handler, err := admin.New(cfg, cards)
+	if err != nil {
+		return err
+	}
+	go func() {
+		for range time.Tick(time.Hour) {
+			handler.ClearUploads()
+		}
+	}()
+	return web.Serve(&http.Server{
+		Addr: cfg.Listen, Handler: handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       time.Hour, // a large upload on a slow connection
+		WriteTimeout:      time.Hour,
+		IdleTimeout:       2 * time.Minute,
 	})
 }
