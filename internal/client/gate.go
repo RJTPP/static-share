@@ -56,12 +56,14 @@ func (h *Handler) unlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	visitor, all := site.ID+" "+auth.Visitor(r, h.cfg.Proxies), site.ID
-	if !h.perVisitor.Take(visitor) {
-		h.gate(w, site, http.StatusTooManyRequests, "That was a lot of tries. Wait 15 minutes, then try again.")
-		return
-	}
+	// The site's limit comes first, so a site that is locked stops recording visitors.
 	if !h.perSite.Take(all) {
 		h.gate(w, site, http.StatusTooManyRequests, "There were a lot of tries. Wait an hour, then try again.")
+		return
+	}
+	if !h.perVisitor.Take(visitor) {
+		h.perSite.GiveBack(all)
+		h.gate(w, site, http.StatusTooManyRequests, "That was a lot of tries. Wait 15 minutes, then try again.")
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxAnswer)

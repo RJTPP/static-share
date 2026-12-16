@@ -21,7 +21,7 @@ import (
 func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, site *store.Site, name string) {
 	files, err := h.sites.Files(site)
 	if err != nil {
-		slog.Error("could not open a site's files", "site", site.ID, "error", err)
+		slog.Error("could not open a site's files", "site", site.ID, "error", web.Cause(err))
 		h.unavailable(w, nil)
 		return
 	}
@@ -30,7 +30,7 @@ func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, site *store.
 	f, found, err := find(files, name)
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
-			slog.Error("could not open a file", "site", site.ID, "error", err)
+			slog.Error("could not open a file", "site", site.ID, "error", web.Cause(err))
 		}
 		h.missingIn(w, files)
 		return
@@ -90,7 +90,7 @@ func find(files *os.Root, name string) (*os.File, string, error) {
 		f, err = files.Open(name)
 	}
 	if err != nil {
-		if errors.Is(err, syscall.ENOTDIR) {
+		if errors.Is(err, syscall.ENOTDIR) || errors.Is(err, syscall.ENAMETOOLONG) {
 			err = fs.ErrNotExist
 		}
 		return nil, "", err

@@ -20,7 +20,9 @@ import (
 // Limits on what an upload may hold once it is unpacked.
 const (
 	maxUnpacked = 300 << 20
-	maxFiles    = 2000
+	maxFiles    = 2000 // and as many folders
+	maxPath     = 1000 // bytes
+	maxDepth    = 20
 )
 
 // userError is a problem with the owner's input. Its text is shown to them.
@@ -78,6 +80,7 @@ func unzip(archive *zip.Reader, into *os.Root, maxBytes int64, maxCount int) err
 		file *zip.File
 	}
 	var entries []entry
+	folders := map[string]bool{}
 	for _, f := range archive.File {
 		name, err := entryName(f)
 		if err != nil {
@@ -95,6 +98,11 @@ func unzip(archive *zip.Reader, into *os.Root, maxBytes int64, maxCount int) err
 		}
 		if entries = append(entries, entry{name, f}); len(entries) > maxCount {
 			return userError(fmt.Sprintf("The ZIP has more than %d files.", maxCount))
+		}
+		for dir := path.Dir(name); dir != "." && !folders[dir]; dir = path.Dir(dir) {
+			if folders[dir] = true; len(folders) > maxCount {
+				return userError(fmt.Sprintf("The ZIP has more than %d folders.", maxCount))
+			}
 		}
 	}
 	if len(entries) == 0 {
@@ -145,6 +153,9 @@ func entryName(f *zip.File) (string, error) {
 		}
 	}
 	name = norm.NFC.String(strings.TrimPrefix(strings.TrimSuffix(name, "/"), "./"))
+	if len(name) > maxPath || strings.Count(name, "/") >= maxDepth {
+		return "", userError("The ZIP has folders inside folders too many times, or a very long file name. Make it simpler and try again.")
+	}
 	if !fs.ValidPath(name) || strings.ContainsAny(name, "\\\x00") {
 		return "", userError(fmt.Sprintf("The ZIP contains a file name that is not allowed (%q).", f.Name))
 	}

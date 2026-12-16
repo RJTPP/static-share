@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func site(t *testing.T, files map[string]string) *os.Root {
@@ -188,5 +189,34 @@ func TestBrokenInput(t *testing.T) {
 			t.Errorf("%q: %v", text, err)
 		}
 		fix(t, root)
+	}
+}
+
+// TestLargeInput has files that once took minutes to check.
+func TestLargeInput(t *testing.T) {
+	var links strings.Builder
+	for i := range 100_000 {
+		fmt.Fprintf(&links, "<a href=gone%d>", i)
+	}
+	root := site(t, map[string]string{
+		"srcset.html": `<img srcset="` + strings.Repeat("/gone.png 1x,", 100_000) + `">`,
+		"attrs.html":  "<img" + strings.Repeat(" src=/gone.png", 100_000) + ">",
+		"links.html":  links.String(),
+		"late.html":   links.String() + `<img src="/a.png">`,
+		"a.png":       "",
+	})
+	start := time.Now()
+	r, err := Run(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(start); took > 10*time.Second {
+		t.Errorf("the check took %s", took)
+	}
+	if len(r.Problems) != maxListed+1 || r.More < 190_000 || r.Fixable() != 1 {
+		t.Errorf("listed %d, more %d, fixable %d", len(r.Problems), r.More, r.Fixable())
+	}
+	if text := r.ForAI(); len(text) > 20_000 || !strings.Contains(text, "more like these") {
+		t.Errorf("the text for AI has %d bytes", len(text))
 	}
 }

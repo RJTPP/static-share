@@ -47,10 +47,10 @@ If your proxy runs in Docker, put it on the same Docker network, forward to `cli
 **Any proxy must:**
 
 - accept uploads as large as `MAX_UPLOAD_MB` (in nginx, `client_max_body_size 100m;`)
-- pass on the visitor's address in `X-Forwarded-For`
+- put the visitor's address in `X-Forwarded-For`, replacing anything the visitor sent. Caddy does this by itself. In nginx, use `proxy_set_header X-Forwarded-For $remote_addr;`
 - not cache the visitor hostname on its own
 
-Check that `TRUST_PROXY` covers the address your proxy connects from. If it does not, all visitors share one guess limit, and the app's log says so.
+Set `TRUST_PROXY` to the exact address your proxy connects from, if you can. If it is missing, all visitors share one guess limit, and the app's log says so. If it is too wide, someone inside that range could get around the limit.
 
 ### Keep the owner's pages off the internet
 

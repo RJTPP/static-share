@@ -137,6 +137,8 @@ func TestUnpackRefuses(t *testing.T) {
 		{"same name twice", "a.zip", zipOf(t, index, index)},
 		{"same name after joining the accent", "a.zip", zipOf(t, index, file{name: "é"}, file{name: "é"})},
 		{"file used as a folder", "a.zip", zipOf(t, index, file{name: "a"}, file{name: "a/b"})},
+		{"too many levels", "a.zip", zipOf(t, index, file{name: strings.Repeat("a/", 20) + "x"})},
+		{"very long path", "a.zip", zipOf(t, index, file{name: strings.Repeat(strings.Repeat("a", 200)+"/", 6) + "x"})},
 		{"very long name", "a.zip", zipOf(t, index, file{name: strings.Repeat("a", 300)})},
 	}
 	for _, tt := range tests {
@@ -170,6 +172,9 @@ func TestUnzipLimits(t *testing.T) {
 	}
 	if run(19, 2, file{name: "index.html", text: ten}, file{name: "a", text: ten}) == nil {
 		t.Error("too many bytes were accepted")
+	}
+	if run(99, 3, file{name: "index.html"}, file{name: "a/b/c/d/x"}) == nil {
+		t.Error("too many folders were accepted")
 	}
 	if run(99, 1, file{name: "index.html"}, file{name: "a"}) == nil {
 		t.Error("too many files were accepted")

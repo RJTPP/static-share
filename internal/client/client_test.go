@@ -1,7 +1,10 @@
 package client
 
 import (
+	"bytes"
+	"fmt"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -305,5 +308,46 @@ func TestSymlink(t *testing.T) {
 	}
 	if _, err := fs.Stat(os.DirFS(dir), "out.txt"); err != nil {
 		t.Fatalf("the link itself should work outside the app: %v", err)
+	}
+}
+
+// TestOtherSpellings checks that a site answers only at its usual address. Otherwise a rule in a
+// proxy for /s/<token> could be passed with another spelling.
+func TestOtherSpellings(t *testing.T) {
+	s := newFixture(t)
+	token := s.site(example).Token
+	first := fmt.Sprintf("%%%02X", token[0])
+	for path, want := range map[string]string{
+		"/s%2F" + token + "/about.html":               "/about.html",
+		"/%73/" + token + "/":                         "/",
+		"/s/" + token + "%2Fpics%2Fcaf%C3%A9%201.jpg": "/pics/caf%C3%A9%201.jpg",
+		"/s/" + first + token[1:] + "/?a=1":           "/?a=1",
+	} {
+		w := s.do("GET", path)
+		if got := w.Header().Get("Location"); w.Code != 302 || got != "/s/"+token+want {
+			t.Errorf("%s: %d to %q", path, w.Code, got)
+		}
+	}
+	if w := s.do("GET", "/s/"+token+"/"+strings.Repeat("a", 3000)); w.Code != 404 {
+		t.Errorf("very long name: %d", w.Code)
+	}
+}
+
+// TestLogsHoldNoLink makes the index unreadable, which is logged.
+func TestLogsHoldNoLink(t *testing.T) {
+	var log bytes.Buffer
+	defer slog.SetDefault(slog.Default())
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	s := newFixture(t)
+	site := s.site(example)
+	name := filepath.Join(s.store.Root().Name(), "shares", "links", site.Token)
+	if err := os.Chmod(name, 0); err != nil {
+		t.Fatal(err)
+	}
+	if w := s.do("GET", "/s/"+site.Token+"/"); w.Code != 404 {
+		t.Errorf("status = %d", w.Code)
+	}
+	if !strings.Contains(log.String(), "permission denied") || strings.Contains(log.String(), site.Token) {
+		t.Errorf("log = %s", log.String())
 	}
 }

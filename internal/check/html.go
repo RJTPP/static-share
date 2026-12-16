@@ -45,6 +45,7 @@ func (f *file) html() {
 
 func (f *file) tag(at int, name string, text []byte) {
 	attributes := attributes(text)
+	snippet := shorten(string(text))
 	value := func(want string) string {
 		for _, a := range attributes {
 			if a.name == want {
@@ -73,11 +74,11 @@ func (f *file) tag(at int, name string, text []byte) {
 		case !strings.Contains(" "+linkAttributes[name]+" ", " "+a.name+" "):
 		case strings.HasSuffix(a.name, "srcset"):
 			for _, c := range candidates(raw) {
-				f.link(raw[c[0]:c[1]], at+a.start+c[0], string(text), true)
+				f.link(raw[c[0]:c[1]], at+a.start+c[0], snippet, true)
 			}
 		default:
 			// Escapes such as &amp; stay as they are, because only the first / can change.
-			f.link(html.UnescapeString(raw), at+a.start, string(text), strings.HasPrefix(strings.TrimSpace(raw), "/"))
+			f.link(html.UnescapeString(raw), at+a.start, snippet, strings.HasPrefix(strings.TrimSpace(raw), "/"))
 		}
 	}
 }
@@ -255,7 +256,7 @@ func (f *file) cssLink(token string, before, after, at int, where string, canFix
 		address = address[1 : len(address)-1]
 		at++
 	}
-	f.link(address, at, where+token, canFix)
+	f.link(address, at, where+token[:min(len(token), 1000)], canFix)
 }
 
 // scriptPaths matches text in quotes that starts with one slash.

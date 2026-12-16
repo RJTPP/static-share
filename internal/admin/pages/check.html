@@ -4,7 +4,7 @@
 <h1>Check “{{$up.Name}}”</h1>
 <p>{{if $up.Recheck}}This site is live. Nothing changes unless you publish a fix.{{else if $up.SiteID}}The new files are not live yet. Visitors still see the old ones.{{else}}This site is not live yet.{{end}}</p>
 
-{{if $up.Fixed}}<section class="notice"><h2>{{len $up.Changes}} {{if eq (len $up.Changes) 1}}link was{{else}}links were{{end}} fixed</h2>
+{{if $up.Fixed}}<section class="notice"><h2>{{$up.Changed}} {{if eq $up.Changed 1}}link was{{else}}links were{{end}} fixed</h2>
 <details><summary>Show what changed</summary><ul>{{range .Changes}}<li>{{.File}}, line {{.Line}}: <code>{{.From}}</code> is now <code>{{.To}}</code></li>{{end}}</ul></details></section>{{end}}
 
 {{if or .Fixable .Script}}<section><h2>This site may not look right on every phone</h2>
@@ -13,6 +13,7 @@
 </section>{{end}}
 {{with .Missing}}<section><h2>Some files are missing</h2>
 <p>The site uses files that are not in your upload. Those parts may stay empty.</p>{{template "problems" .}}</section>{{end}}
+{{if .More}}<p class="hint">There are more. Only the first ones are listed.</p>{{end}}
 {{if and $up.Fixed (not $up.Report.Problems)}}<p>Nothing else was found.</p>{{end}}
 
 <div class="buttons">

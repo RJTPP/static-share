@@ -12,6 +12,7 @@ import (
 	"static-share/internal/auth"
 	"static-share/internal/config"
 	"static-share/internal/store"
+	"static-share/internal/web"
 )
 
 const (
@@ -280,7 +281,7 @@ func (h *Handler) failed(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, store.ErrNotFound):
 		h.notFound(w)
 	default:
-		slog.Error("request failed", "error", err)
+		slog.Error("request failed", "request", r.Pattern, "error", web.Cause(err))
 		h.problem(w, r, http.StatusInternalServerError, "Something went wrong. Nothing was changed. Try again, and check the app's log if it keeps happening.")
 	}
 }

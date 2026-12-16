@@ -21,7 +21,7 @@ The app that shares it found these problems:
 `)
 	for i, p := range r.Problems {
 		if i == maxProblems {
-			fmt.Fprintf(&b, "...and %d more like these.\n", len(r.Problems)-i)
+			fmt.Fprintf(&b, "...and %d more like these.\n", len(r.Problems)-i+r.More)
 			break
 		}
 		fmt.Fprintf(&b, "%d. %s, line %d: ", i+1, p.File, p.Line)

@@ -38,8 +38,9 @@ type upload struct {
 	Alias     string         `json:"alias,omitempty"`
 	Gate      *store.Gate    `json:"gate,omitempty"`
 	Report    *check.Report  `json:"report"`
-	Fixed     bool           `json:"fixed,omitempty"` // says which folder holds the files
-	Changes   []check.Change `json:"changes,omitempty"`
+	Fixed     bool           `json:"fixed,omitempty"`   // says which folder holds the files
+	Changes   []check.Change `json:"changes,omitempty"` // the first ones
+	Changed   int            `json:"changed,omitempty"` // how many there were
 	CreatedAt time.Time      `json:"createdAt"`
 }
 
@@ -153,12 +154,13 @@ func (u *uploads) fix(up *upload) error {
 		return err
 	}
 	defer files.Close()
-	fixed.Changes, err = check.Fix(files, func(name string, data []byte) error {
+	changes, err := check.Fix(files, func(name string, data []byte) error {
 		return store.WriteFile(files, name, data)
 	})
 	if err != nil {
 		return err
 	}
+	fixed.Changes, fixed.Changed = changes[:min(len(changes), 300)], len(changes)
 	if err := u.check(&fixed); err != nil {
 		return err
 	}

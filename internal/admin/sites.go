@@ -14,9 +14,13 @@ import (
 	"static-share/internal/auth"
 	"static-share/internal/check"
 	"static-share/internal/store"
+	"static-share/internal/web"
 )
 
-const maxName = 100
+const (
+	maxName  = 100
+	diskFull = userError("The server is almost out of disk space. Delete sites you no longer need, or ask whoever runs the server.")
+)
 
 func (h *Handler) listPage(w http.ResponseWriter, r *http.Request) {
 	sites, err := h.sites.List()
@@ -83,7 +87,7 @@ func (h *Handler) receive(w http.ResponseWriter, r *http.Request) (formValues, *
 		return form, nil, tooLarge
 	}
 	if !h.uploads.room(h.cfg.MaxUpload) {
-		return form, nil, userError("The server is almost out of disk space. Delete sites you no longer need, or ask whoever runs the server.")
+		return form, nil, diskFull
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, h.cfg.MaxUpload+1<<20)
 	parts, err := r.MultipartReader()
@@ -194,7 +198,7 @@ func (h *Handler) publish(up *upload) (string, error) {
 	if up.Alias != "" {
 		// The site is live by now, so a failure here must not look as if nothing happened.
 		if err := h.sites.SetAlias(site.ID, up.Alias, ""); err != nil {
-			slog.Warn("could not set an alias", "site", site.ID, "error", err)
+			slog.Warn("could not set an alias", "site", site.ID, "error", web.Cause(err))
 			return "/sites/" + site.ID + "?done=no-alias", nil
 		}
 	}
@@ -245,14 +249,19 @@ func (h *Handler) uploadPage(w http.ResponseWriter, r *http.Request) {
 	const shown = 50
 	first := func(p []check.Problem) []check.Problem { return p[:min(len(p), shown)] }
 	h.render(w, 200, "check", view{
-		"Upload": up, "Changes": up.Changes[:min(len(up.Changes), shown)],
+		"Upload": up, "Changes": up.Changes[:min(len(up.Changes), shown)], "More": len(up.Report.Problems) > 3*shown || up.Report.More > 0,
 		"Fixable": first(fixable), "Script": first(script), "Missing": first(missing),
 		"Shown": shown, "ForAI": up.Report.ForAI(),
 	})
 }
 
 func (h *Handler) fixUpload(w http.ResponseWriter, r *http.Request) {
-	h.uploadAction(w, r, func(up *upload) (string, error) { return "/uploads/" + up.ID, h.uploads.fix(up) })
+	h.uploadAction(w, r, func(up *upload) (string, error) {
+		if !h.uploads.room(0) { // the fix needs a copy of the files
+			return "", diskFull
+		}
+		return "/uploads/" + up.ID, h.uploads.fix(up)
+	})
 }
 
 func (h *Handler) publishUpload(w http.ResponseWriter, r *http.Request) {
@@ -277,7 +286,7 @@ func (h *Handler) recheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.uploads.room(0) {
-		h.failed(w, r, userError("The server is almost out of disk space. Delete sites you no longer need, or ask whoever runs the server."))
+		h.failed(w, r, diskFull)
 		return
 	}
 	files, err := h.sites.Files(site)

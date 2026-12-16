@@ -57,7 +57,9 @@ func (h *Handler) site(w http.ResponseWriter, r *http.Request) {
 	name, file, slash := strings.Cut(strings.TrimPrefix(r.URL.Path, "/s/"), "/")
 
 	site, err := h.sites.ByToken(name)
-	forward := !slash // without the slash, relative links in the site would miss its folder
+	// Without the slash, relative links in the site would miss its folder. Other spellings of the
+	// address, such as /s%2F, are sent to the usual one, so rules in a proxy see only that.
+	forward := !slash || !strings.HasPrefix(r.URL.EscapedPath(), "/s/"+name+"/")
 	if errors.Is(err, store.ErrNotFound) {
 		site, err = h.sites.ByAlias(strings.ToLower(name))
 		forward = true
@@ -67,8 +69,7 @@ func (h *Handler) site(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if forward {
-		_, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.EscapedPath(), "/s/"), "/")
-		redirect(w, r, site.Token, rest)
+		redirect(w, r, site.Token, (&url.URL{Path: file}).EscapedPath())
 		return
 	}
 	if !h.unlocked(r, site) {
@@ -119,7 +120,7 @@ var unavailablePage = web.NewVisitorPage(`
 // unavailable gives the same answer for an unknown link, an old one and a site that is off.
 func (h *Handler) unavailable(w http.ResponseWriter, err error) {
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		slog.Error("could not read a site", "error", err)
+		slog.Error("could not read a site", "error", web.Cause(err))
 	}
 	unavailablePage.Write(w, http.StatusNotFound, nil)
 }

@@ -12,6 +12,7 @@ services:
   # The owner's pages. The only one that can change anything.
   admin:
     <<: *app
+    mem_limit: 1g
     command: ["admin"]
     environment:
       SHARE_URL: ${SHARE_URL:?Copy .env.example to .env and fill it in}
@@ -26,6 +27,7 @@ services:
   # What visitors see. It reads the sites and nothing else.
   client:
     <<: *app
+    mem_limit: 512m
     command: ["client"]
     environment:
       SHARE_URL: ${SHARE_URL:?Copy .env.example to .env and fill it in}

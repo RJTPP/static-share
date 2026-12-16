@@ -41,6 +41,7 @@ type Problem struct {
 type Report struct {
 	Problems []Problem `json:"problems"`
 	Files    []string  `json:"files"`
+	More     int       `json:"more,omitempty"` // problems that were found but not listed
 }
 
 // Fixable counts the problems that Fix can solve.
@@ -61,6 +62,9 @@ type Change struct {
 	From string `json:"from"`
 	To   string `json:"to"`
 }
+
+// maxListed is how many problems of each sort a report lists.
+const maxListed = 300
 
 // maxFile is the largest file that is read. Real pages and scripts are far smaller.
 var maxFile int64 = 16 << 20
@@ -126,10 +130,14 @@ type scan struct {
 	protected map[string]bool // stylesheets with an integrity value, which a change would break
 	unsure    bool            // a page was not read, so any stylesheet could be protected
 	problems  []Problem
+	seen      map[Problem]bool // without line and snippet
+	listed    map[Problem]int  // how many of each sort, with only kind and fixable set
+	more      int
 }
 
 func newScan(root *os.Root) (*scan, error) {
-	s := &scan{root: root, files: map[string]bool{}, folders: map[string]bool{".": true}, protected: map[string]bool{}}
+	s := &scan{root: root, files: map[string]bool{}, folders: map[string]bool{".": true}, protected: map[string]bool{},
+		seen: map[Problem]bool{}, listed: map[Problem]int{}}
 	err := fs.WalkDir(root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -202,15 +210,20 @@ func rank(name string) int {
 
 // add records a problem once per file and address.
 func (s *scan) add(file string, l link) {
-	for i := len(s.problems) - 1; i >= 0 && s.problems[i].File == file; i-- {
-		if s.problems[i].Link == l.text && s.problems[i].Kind == l.kind && s.problems[i].Fixable == l.fixable {
-			return
-		}
+	key, sort := Problem{Kind: l.kind, File: file, Link: l.text, Fixable: l.fixable}, Problem{Kind: l.kind, Fixable: l.fixable}
+	if s.seen[key] {
+		return
 	}
+	s.seen[key] = true
+	if s.listed[sort] >= maxListed {
+		s.more++
+		return
+	}
+	s.listed[sort]++
 	s.problems = append(s.problems, Problem{l.kind, file, l.line, l.text, l.snippet, l.fixable})
 }
 
-func (s *scan) report() *Report { return &Report{Problems: s.problems, Files: s.names} }
+func (s *scan) report() *Report { return &Report{Problems: s.problems, Files: s.names, More: s.more} }
 
 // exists reports whether the client would find a file for this path inside the site.
 func (s *scan) exists(name string) bool {
@@ -239,7 +252,7 @@ func (f *file) link(address string, at int, snippet string, canFix bool) {
 	if !ok || f.away {
 		return
 	}
-	l := link{text: address, slash: at, snippet: shorten(snippet)}
+	l := link{text: address, slash: at}
 	switch {
 	case !f.exists(target):
 		l.kind = Missing
@@ -248,6 +261,7 @@ func (f *file) link(address string, at int, snippet string, canFix bool) {
 	default:
 		return
 	}
+	l.snippet = shorten(snippet)
 	f.links = append(f.links, l)
 }
 
@@ -306,6 +320,7 @@ func (f *file) finish() {
 }
 
 func shorten(s string) string {
+	s = s[:min(len(s), 1000)] // enough for what is shown, and quick for a huge tag
 	s = strings.ToValidUTF8(strings.Join(strings.Fields(s), " "), "")
 	if r := []rune(s); len(r) > 160 {
 		return string(r[:160]) + "…"

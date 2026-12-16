@@ -145,6 +145,11 @@ func TestGuessLimits(t *testing.T) {
 	if w := s.answer(site, "secret", "198.51.100.1"); w.Code != 429 {
 		t.Errorf("after too many wrong answers on the site: %d", w.Code)
 	}
+	// A locked site must not record more visitors.
+	s.h.perSite.GiveBack(site.ID)
+	if w := s.answer(site, "secret", "198.51.100.1"); w.Code != 303 {
+		t.Errorf("after the limit passed: %d", w.Code)
+	}
 }
 
 func TestUnlockAddress(t *testing.T) {

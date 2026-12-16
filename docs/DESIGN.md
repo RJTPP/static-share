@@ -103,6 +103,7 @@ An alias follows its site to a new link. "New link" therefore offers to remove t
 - A folder serves its `index.html`. `/about` falls back to `about.html`.
 - Range requests are supported, because Safari needs them to play video.
 - Only `GET` and `HEAD` are allowed on site paths.
+- Other spellings of a site's address, such as `/s%2F<token>/`, redirect to the usual one. A rule in a proxy then sees every request to the site.
 - The file path is decoded once, normalised, and must stay inside the site's current folder.
 
 ### 3.4 Root links
@@ -276,7 +277,8 @@ A waiting upload is deleted after 24 hours. Before extracting, the admin checks 
 |---|---|
 | Upload size | 95 MB, set with `MAX_UPLOAD_MB` |
 | Extracted size | 300 MB |
-| Number of files | 2,000 |
+| Number of files, and of folders | 2,000 |
+| Folders inside folders | 20 levels |
 
 The upload default stays under the 100 MB request limit on Cloudflare's Free and Pro plans, for owners who put the admin behind it.
 
