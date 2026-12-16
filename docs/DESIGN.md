@@ -1,36 +1,39 @@
 # StaticShare design
 
-The design for the first version. The app is called **StaticShare**; the repo, the image and the commands are `static-share`.
+The design of the app. It is called **StaticShare**; the repo, the image and the commands are `static-share`.
 
 ## 1. Goal and scope
 
-**Goal:** upload a small static website, get a link, send it to someone.
+**Goal:** put a small static website online, get a link, send it to someone.
 
 They are small static websites: a greeting for a birthday, an event page, a photo page, a project preview, a set of notes. Nothing on them is important. A light gate keeps casual visitors out; it is not meant to protect secrets.
 
-In this document a shared upload is called a **site**, whether it has one page or many.
+In this document a shared website is called a **site**, whether it has one page or many.
 
 **Principles**
 
 1. **No setup per site.** No new repo, hostname, DNS record or deploy.
-2. **Self-contained.** Everything works on its own behind any reverse proxy.
+2. **Self-contained.** Everything works on its own behind any reverse proxy, with no request to another website.
 3. **Easy for a non-technical owner.** Once it is installed, everything is done in the browser.
 4. **Sites keep working.** Ordinary exported sites should run without being changed.
-5. **No quiet changes.** The app changes an uploaded file only when the owner presses a button that says so.
-6. **Small enough to understand in one sitting.** When a feature and simplicity conflict, simplicity wins.
+5. **No quiet changes.** The app changes a site's files only when the owner does something that says so.
+6. **Each part is small and separate.** A part can be understood on its own. When a feature and simplicity conflict, simplicity wins.
+7. **Nothing about a visitor is kept.** The app counts opens, not people.
 
-**In the first version**
+**What it does**
 
-- Owner login
-- Create a site from a `.zip` or a single `.html` file
-- Replace a site's files and keep its link
-- Check an upload for likely problems, with a one-click fix for common ones
-- Optional gate: a prompt and an answer
-- Optional alias: a readable link that forwards to the site
-- An icon for each site, and a QR code of its link
-- Copy a link, get a new link, turn a site off or on, delete it
+- One owner, with a password
+- Create a site in three ways: fill in a template, upload a `.zip` or an `.html` file, or paste code
+- Edit a site afterwards: its answers if it came from a template, its files if not
+- Check a site for likely problems, with a one-click fix for common ones
+- See a live preview of every site and every change before visitors do
+- Optional gate: a password or a question, and the name of who sent it
+- A permanent link, an optional readable link, a QR code and an icon
+- Groups, search, sorting; turn a site off or on, get a new link, download its files, delete it
+- Templates of the owner's own: upload, write, copy, change, delete
+- How often each site was opened, by day
 
-**Left out:** visitor accounts, several owners, a page editor, templates, analytics, version history, object storage, a database server, and any Cloudflare-specific code.
+**Left out:** visitor accounts, several owners, a drag-and-drop page builder, tags, sharing a whole group, renaming a site's files, tracking visitors, a history of versions, object storage, a database server, right-to-left languages, automatic translation, and any Cloudflare-specific code.
 
 ## 2. Overview
 
@@ -42,20 +45,19 @@ In this document a shared upload is called a **site**, whether it has one page o
       |   client    |          |    admin    |
       | gate, files |          | login, edit |
       +------+------+          +------+------+
-             | read-only              | read and write
-             v                        v
-      data/shares/  <------------  data/shares/
-                                   data/admin/
+   read-only |   | counts             | read and write
+             v   v                    v
+   data/shares/  data/opens/        data/
 ```
 
 | | Client | Admin |
 |---|---|---|
-| Job | Check the gate, serve files | Upload, edit, manage links |
+| Job | Check the gate, serve files, count opens | Everything the owner does |
 | Reached by | Visitors | The owner |
-| Data access | `data/shares/`, read-only | All of `data/` |
-| Writes anything | No | Yes, and it is the only writer |
+| Reads | `data/shares/` | All of `data/` |
+| Writes | `data/opens/`, which holds only counts | All of `data/` |
 
-The client has no write access and never sees the owner's login data. The two containers do not call each other; they share only files on disk.
+The client cannot change a site and never sees the owner's login data. The two containers do not call each other; they share only files on disk.
 
 ### 2.1 Addresses
 
@@ -68,7 +70,11 @@ Either of these works:
 - **A second fixed hostname**, such as `share-admin.example.com`, set up once.
 - **A private address**, reachable only on the home network or VPN. No public admin hostname is needed.
 
-A different port on the same hostname is not enough, because browsers share cookies between ports. The admin refuses to start if `ADMIN_URL` and `SHARE_URL` have the same hostname. For local development, use `localhost` and `admin.localhost`.
+A different port on the same hostname is not enough, because browsers share cookies between ports. The admin refuses a share address with the same hostname as its own. For local development, use `localhost` and `admin.localhost`.
+
+**The share address is a setting, not a part of the installation.** The owner types it on the first visit and can change it in Settings. A link is made from it, so a change also changes every link and printed QR code; the page says so and asks first. "Test" opens `/healthz` on that address from the owner's browser, because that is the side that has to reach it. An address that does not answer can still be saved, for an owner who sets up the domain later.
+
+An installation from before this setting existed has `SHARE_URL` in its `.env`. The admin copies that value into the settings once, when there is none yet.
 
 ## 3. Sites
 
@@ -131,13 +137,13 @@ The redirect is a `302` with `Cache-Control: no-store`. If it were cached, one s
 - Apps that choose a page by reading the URL path need to be built for a sub-path, or use hash routing.
 - A page that sets a stricter referrer policy of its own loses this help, and so does a browser that drops the header.
 
-The redirect is therefore the safety net. The upload check in section 6.2 finds root links and offers to fix them, so a fixed site does not depend on it.
+The redirect is therefore the safety net. The check in section 6.3 finds root links and offers to fix them, so a fixed site does not depend on it.
 
 ### 3.5 Sites share one origin
 
 Because sites share a hostname, they share browser storage such as `localStorage`. A script in one site could also read another site, if it knows that site's link and the visitor has already unlocked it.
 
-This is accepted: the owner uploads every site, and nothing on them is important. The owner should still only upload files they trust.
+This is accepted: the owner makes every site, and nothing on them is important. The owner should still only share files they trust.
 
 Isolating sites with `Content-Security-Policy: sandbox` was tested and rejected. It blocked `localStorage`, the site's own `fetch` calls and its gate cookie, which breaks ordinary sites.
 
@@ -160,14 +166,15 @@ POST /unlock/<token>       wrong -> gate page with "That's not it"
 - **Matching** ignores case, leading and trailing spaces, and repeated spaces. Text is normalised to Unicode NFKC first, so accented and non-Latin answers match however they were typed.
 - **Storage:** the answer is hashed with scrypt. The owner can set a new answer but cannot see the old one.
 - **Coverage:** the gate protects every file in the site, not only its first page.
-- **Privacy:** the gate page shows the prompt only. The site's name is the owner's private label and is never shown to visitors.
+- **Who sent it:** the owner can add a name, and the page then says "Mira sent you a private page". It is empty at first, because the app never shows a name by itself.
+- **Privacy:** the gate page shows only that name and the prompt. The site's name is the owner's private label and is never shown to visitors.
 
 ### 4.1 Remembering a visitor
 
 Each site has its own random `unlockKey`. After a right answer, the client sets a cookie holding an expiry time and its HMAC signature made with that key.
 
 - It lasts 30 days, is limited to `Path=/s/<token>/`, and is `HttpOnly`, `SameSite=Lax` and `Secure`.
-- The client stores no sessions, so it can stay read-only.
+- The client stores no sessions.
 - The admin replaces `unlockKey` whenever the gate or the link changes. Every earlier unlock stops working at once.
 
 ### 4.2 Limiting guesses
@@ -190,7 +197,7 @@ The visitor's address comes from `X-Forwarded-For` only when the request arrives
 
 There is one owner and one password, with no username.
 
-- **First visit:** the admin shows a "Create your password" page, then logs the owner in. Once a password exists, that page is gone.
+- **First visit:** the admin asks for a new password, logs the owner in, then asks for the share address. Once a password exists, that page is gone.
 - **Changing it:** on the Settings screen, with the current password.
 - **Forgotten:** run `forget-password` on the server, which deletes `data/admin/owner.json`. The next visit shows "Create your password" again, and the sites are untouched. There is no email reset, because that would need a mail service.
 - **Password:** at least 8 characters, hashed with scrypt.
@@ -203,54 +210,77 @@ There is one owner and one password, with no username.
 **Protecting requests**
 
 - **Every change** must be a `POST` whose `Origin` matches the admin's address. `SameSite` alone is not enough, because the two hostnames belong to the same site.
-- **Headers:** a strict `Content-Security-Policy` with no inline scripts, and `frame-ancestors 'none'`.
+- **Headers:** a strict `Content-Security-Policy` with no inline scripts or styles, and `frame-ancestors 'none'`. The only outside address in it is the share address, for previews.
+- **Text:** the browser app builds every page with one function that escapes what it is given. A name or an answer can never become part of the page.
 
 Plain HTTP is allowed only when `ADMIN_URL` starts with `http://`, for use on a private network. The cookie then loses `Secure` and its `__Host-` prefix, and the app logs a warning.
 
-### 5.2 Screens
+### 5.2 Pages
 
-| Screen | What it has |
+The owner's side is one small app in the browser. The server sends the same empty page for every address, and the app asks the server for data as JSON. It needs JavaScript, because most of it does: previews, editors, undo. The visitor's pages do not.
+
+| Page | What it has |
 |---|---|
-| **Create password** | New password, typed twice; first visit only |
-| **Login** | Password |
-| **Sites** | Name, on or off, gated or open, last changed, copy link; a "New site" button |
-| **New site** | Drop a file, name it, choose who can open it, optionally add an alias, create |
-| **Check** | Only when an upload has warnings: what was found, "Fix links for me", "Copy details for AI", "Publish as is", "Cancel" |
-| **Site** | Link with open, copy and share; a list that leads to the pages below |
-| **Site settings** | One small page each: files (replace, check), who can open it, readable link, name, icon, turn off, new link, delete |
-| **QR code** | The code and its link, the icon in the middle, download |
-| **Settings** | Change password; log out |
+| **Create password, Share address** | First visit only |
+| **Log in** | Password |
+| **Home** | An unfinished site, opens by day, each site's share of them, recent sites |
+| **Sites** | Groups, search, live or off, sorting; name, who can open it, opens, last change, size, copy link |
+| **New site** | Use a template, upload a site, paste your code |
+| **Upload** | The file, its name, readable link, who can open it |
+| **Check** | Only when an upload has problems: what was found, "Fix links for me", "Copy details for AI", "Publish anyway", "Discard" |
+| **Site** | Live preview, link with copy, share and QR code, on or off, opens, then files, who can open it, link, name, icon, delete |
+| **Files** | The list, check, download as ZIP, replace all; each file leads to the editor |
+| **Editor** | Section 6.4 |
+| **Templates, Fill in, Edit template** | Section 7 |
+| **Settings** | Light or dark, share address, password, storage, log out of all devices |
 
-Creating a site takes one form and ends with the link ready. "Open site" is the main button there, so the owner sees the real result before sending it. "Share" opens the phone's own share menu where the browser supports it. StaticShare's own icon is only on the owner's pages, and in a QR code if the owner chooses it; visitors see no branding on the gate. "New link" and "Delete" ask for confirmation and say what will stop working.
+Small questions are dialogs on the page they belong to. Deleting a site and making a new link ask first and say what will stop working. A change that can be taken back does not ask; it offers "Undo".
 
-**Look:** flat and pastel, with white panels on a pale background and one deep teal for buttons. Corners are squircles where the browser can draw them, and ordinary round ones elsewhere. Each site has a tile in one of six pastels, with its icon or its first letter. The one picture, a display window, is open on the first visit, has its curtains drawn at a gate and its blind down when a link does not work. There is a light and a dark version, and the device decides. The dark one is a neutral charcoal, so the pastels stand out.
+**Look:** flat and pastel, with white panels on a pale blue page and one soft blue for buttons. Corners are squircles where the browser can draw them, and ordinary round ones elsewhere. Dark mode is a neutral charcoal. The owner chooses light, dark, or the same as the device. Each site has a tile in one of six pastels, with its icon or its first letter.
 
-On a computer, a site's page has its link and main buttons on the left and its settings on the right. Other pages are one centred column.
+**The picture** is a laptop that shows the site itself. Curtains close in front of it when a site is off, and open when it goes live. Visitors see the same curtains at a gate.
+
+**The star** comes from the icon, where `static` reads a little like "star-tic". It is quiet:
+
+- The small one in the header blinks now and then, looks towards the mouse and laughs when pointed at.
+- A large one appears only where something happens: logging in, where it closes its eyes while the password is typed, the first visit, uploading, going live, nothing found, an error. Never more than one, and never on pages for working or on a warning.
+- A visitor never sees it. Their pages have no branding.
+- It stays still when the device asks for less motion.
+
+**Sizes do not jump.** A panel keeps its size when its numbers change.
 
 A new page or layout gets a mockup before it is built.
 
-### 5.3 Routes
+### 5.3 Addresses on the admin
 
-| Method and path | Action |
+| Path | What it is |
 |---|---|
-| `GET /setup`, `POST /setup` | Create the password; only while none exists |
-| `GET /login`, `POST /login`, `POST /logout` | Session |
-| `GET /` | List of sites |
-| `GET /sites/new`, `POST /sites` | Create |
-| `GET /sites/:id` | Site page |
-| `GET /sites/:id/files`, `/who`, `/alias`, `/name`, `/off`, `/new-link`, `/delete` | Pages for one setting |
-| `GET /sites/:id/icon`, `POST /sites/:id/icon` | Choose or upload the icon |
-| `GET /sites/:id/icons/:sum` | The icon's image |
-| `GET /sites/:id/qr` | QR code; `?icon=site`, `app` or `none` |
-| `POST /sites/:id/files` | Replace files |
-| `POST /sites/:id/check` | Check the current files again |
-| `GET /uploads/:id` | Check screen for a waiting upload |
-| `POST /uploads/:id/fix`, `/publish`, `/cancel` | The choices on that screen |
-| `POST /sites/:id/settings` | Name, gate, alias, on or off |
-| `GET /settings`, `POST /settings/password` | Change the password |
-| `POST /sites/:id/new-link` | New token |
-| `POST /sites/:id/delete` | Delete |
-| `GET /healthz` | Health check; the client has one too |
+| `/api/...` | Everything below, as JSON |
+| `/static/...` | The app's own files |
+| `/frame` | The locked-down page for template previews (section 5.6) |
+| `/healthz` | Health check; the client has one too |
+| anything else | The browser app |
+
+| Method and path under `/api` | Action |
+|---|---|
+| `GET /session` | Whether to show the first visit, the login or the app |
+| `POST /setup`, `/login`, `/logout`, `/password` | The owner's password |
+| `GET /state` | Settings, sites, groups, templates, opens and waiting uploads: all that the lists show |
+| `PUT /settings` | Share address, time zone |
+| `POST /sites` | Upload a new site |
+| `PATCH /sites/:id` | Name, readable link, gate, on or off |
+| `POST /sites/:id/new-link`, `DELETE /sites/:id` | New token; delete |
+| `GET`, `POST /sites/:id/files` | List; replace all |
+| `POST /sites/:id/check`, `/undo` | Check again; back to the version before |
+| `GET /sites/:id/download` | Its files as a ZIP |
+| `GET`, `POST /sites/:id/icon`, `GET /sites/:id/icons/:sum` | Icon |
+| `GET /sites/:id/qr` | The shapes of the QR code |
+| `POST /uploads/:id/fix`, `/publish`, `DELETE /uploads/:id` | The choices on the Check page |
+| `POST /drafts`, `PUT` and `DELETE /drafts/:id/files/*`, `POST /drafts/:id/publish` | The editor |
+| `POST /groups`, `PATCH` and `DELETE /groups/:id` | Groups |
+| `GET`, `POST /templates`, `GET`, `PUT`, `DELETE /templates/:id`, `POST /templates/:id/copy` | Templates |
+
+Every address except `/session`, `/setup` and `/login` needs the login. An error is a short sentence for the owner, ready to show.
 
 ### 5.4 Site icons
 
@@ -260,7 +290,7 @@ A new page or layout gets a mockup before it is built.
 | **Your own image** | PNG, JPG, WebP or SVG, up to 2 MB. It stays when the files are replaced |
 | **Letter** | The first letter of the name. Also used when the site has no usable icon |
 
-- Home screen icons come first, because they are large and made for a tile. Pictures under 48 pixels or over 8 million are not used, nor damaged files.
+- Home screen icons come first, because they are large and made for a tile. WebP works, with see-through parts too. Pictures under 48 pixels or over 8 million are not used, nor damaged files.
 - A full picture fills the tile. A logo, which has see-through corners, sits on the tile's pastel with space around it.
 - The browser draws a chosen photo again at a small size before it is sent, so a phone's photo works and its location is not uploaded.
 - The state holds the version of the files that were searched. If the app stops between new files and their icon, the next start looks again.
@@ -270,29 +300,71 @@ A new page or layout gets a mockup before it is built.
 
 The code holds the same link as "Copy": the alias if there is one, otherwise the permanent link. A site that is off has no code.
 
-- **Icon in the middle:** site icon, StaticShare or none. It starts with the site's icon, or with StaticShare when there is none; then "Add an icon" leads to the Icon page.
+- **Icon in the middle:** site icon, StaticShare or none. It starts with the site's icon, or with StaticShare when there is none; then "Add an icon" leads to the icon.
 - With an icon the code uses the strongest error correction, which recovers 30%. The icon covers less than 9%. A long link uses the next level, 25%, when that avoids a larger code with a scanner mark under the icon.
 - The code is always black on white, because some scanners cannot read inverted ones.
 - The server makes the shapes. The browser paints them as a PNG of about 2,000 pixels, because it can draw every kind of icon.
 - Changing the link breaks printed codes. The page says so, and so do the pages that change a link.
 
-## 6. Uploads
+### 5.6 Previews
+
+A preview shows something the owner did not write line by line, so it must never run as part of the owner's pages. **Nothing that was uploaded, pasted or put in a template ever runs on the admin's address.** There are two kinds.
+
+**A site, or a change to one,** is shown through the client, at a preview address on the share address:
+
+```text
+https://share.example.com/p/<what>.<until>.<signature>/
+```
+
+- The admin signs the address with a key that both sides can read in `data/shares/settings.json`. It works for at most two days and only for that site or draft. The gate and "off" do not apply to it.
+- The client serves it with the same code as a real visit, including root links. What works there works for visitors.
+- It is another address than the admin, so the browser keeps the two apart. The frame is also not allowed to move the owner's tab to another page.
+- It is never counted as an open.
+- If the share address does not answer, the laptop shows a drawing.
+
+**A template that is being filled in or written** exists only in the browser, and has to follow the typing. It is shown in `/frame`:
+
+- The page has a policy of its own: `sandbox allow-scripts`, no network at all. The browser gives it an origin that belongs to nobody. It has no cookies, cannot read the page around it and cannot ask the server for anything.
+- The app sends it the finished page, the style, the script and the pictures as a message. Only the body changes while typing, so it does not flash.
+
+**What was tested** (16 December 2026, throwaway servers with these headers and a `SameSite=Strict` login cookie, in Chromium 145 and in WebKit on macOS): in both kinds, scripts ran, pictures and styles loaded, reading the admin page was blocked, and no login cookie was sent. For a site, JavaScript modules, `fetch`, `localStorage` and root links worked, and moving the owner's tab was blocked.
+
+A sandboxed frame on the admin's own address was the first idea. It was dropped because such a frame sends no cookies, so a login or Cloudflare Access in front of the admin would block the site's files.
+
+### 5.7 Groups
+
+A site is in one group or in none. There are no groups inside groups.
+
+- Groups are sections of the list that fold. Search looks in all of them, and sorting applies inside each.
+- They are for the owner only. They do not change a link or who can open a site.
+- Deleting a group keeps its sites.
+- Two groups cannot have the same name, because nothing else would tell them apart.
+- They are kept in `data/admin/groups.json`. Which ones are folded is remembered by the browser.
+
+### 5.8 Words
+
+All words that the app shows are in one file, `internal/words/en.json`. The browser app, the visitor's pages and the messages of the server use the same file. Only English is included. Another language is another file with the same keys; the choice of language appears once there is one. Right-to-left languages would need more than words, and are left out.
+
+## 6. Files
+
+### 6.1 From an upload to a site
 
 An upload is a `.zip`, or one `.html` file that becomes `index.html`.
 
 1. Stream the upload to a temporary file, stopping at the size limit.
-2. Extract into a staging folder that the client cannot see, applying the rules below.
+2. Extract into a draft folder, applying the rules below.
 3. Make sure there is an `index.html` at the top.
-4. Check the files for likely problems (section 6.2).
-5. No warnings: publish. Otherwise show the Check screen and wait for the owner.
+4. Check the files for likely problems (section 6.3).
+5. No problems: publish. Otherwise show the Check page and wait for the owner.
 6. Publish by moving the folder into the site and pointing the site at it.
-7. Delete the old folder.
 
 Until step 6 finishes, a site being replaced keeps its old files. An upload that fails shows the reason. A visitor loading a site at the moment of a replacement may need to refresh.
 
+**Undo.** The version before stays on disk until the next change, for at most a day. "Undo" points the site back at it.
+
 A waiting upload is deleted after 24 hours. Before extracting, the admin checks that the disk has room for the largest allowed site, and refuses the upload if not.
 
-### 6.1 Rules and limits
+### 6.2 Rules and limits
 
 **Rules**
 
@@ -317,7 +389,7 @@ A waiting upload is deleted after 24 hours. Before extracting, the admin checks 
 
 The upload default stays under the 100 MB request limit on Cloudflare's Free and Pro plans, for owners who put the admin behind it.
 
-### 6.2 Checking and fixing
+### 6.3 Checking and fixing
 
 Warnings never block publishing.
 
@@ -360,27 +432,96 @@ up with a new ZIP that has index.html at the top.
 
 It lists at most 20 problems and 100 file names, with long lines shortened. It never includes the site's link, alias, prompt or answer. Nothing is sent anywhere by the app.
 
-"Check files" on the site page runs the same check on a published site. A fix made there is published as a new version, so the link stays the same. It is refused if the site got newer files in the meantime.
+"Check links" on the Files page runs the same check on a published site. A fix made there is published as a new version, so the link stays the same. It is refused if the site got newer files in the meantime.
 
-## 7. Data
+### 6.4 The editor
 
-### 7.1 Files on disk
+"Paste your code" and "Edit files" are the same editor: a list of files, a text box and a preview of the whole site.
+
+- **A draft** is a copy of the site's files that the owner works on. A new site starts with a small page that works. Every change is saved to the draft, and the preview shows the draft.
+- **"Publish changes"** runs the check, then puts all of it live at once. A file that a page needs and that is not there is named; the owner can add it or publish anyway.
+- If the site got other files in the meantime, the draft is not published over them.
+- **Files** can be added, replaced and deleted, except `index.html`. The rules and limits for uploads apply. There is no renaming.
+- **Text files** up to 1 MB can be edited. Pictures and the rest can only be replaced.
+- The text box is an ordinary one, with colours for HTML, CSS, JavaScript and JSON drawn behind it. The colouring is about 3 KB of our own code. Above 40,000 characters it stays plain, so typing stays fast.
+- Marks such as ```` ```html ````, which AI assistants put around code, are removed when pasting.
+- A site that was made from a template has no "Edit files". The next change to its answers would undo such an edit.
+
+## 7. Templates
+
+A template turns answers into a site. Seven are included, with sixteen designs: Event, Birthday, Trip, Photo album, Portfolio, Project page and Links.
+
+### 7.1 What a template is
+
+A folder, or a ZIP of one:
+
+| File | What it holds |
+|---|---|
+| `template.json` | Name, a short description, the designs, and the questions in groups |
+| `index.html` | The page, with places for the answers |
+| `style.css` | Its style |
+| `page.js` | Optional: a script of its own |
+| pictures | Optional: shown only in the app, as examples |
+
+A question has a type: `text`, `long`, `date`, `time`, `list`, `choice`, `photo`, `place`, `phone`, `url`, `email`, or `rows` for a list of things that each have several parts.
+
+The page uses a very small language: `{{name}}` is an answer, `{{#name}}...{{/name}}` is shown if there is an answer or once for each row, and `{{^name}}...{{/name}}` if there is none. Every answer is escaped. A link in an answer is kept only if it starts with `http`, `https`, `mailto` or `tel`.
+
+### 7.2 Filling one in
+
+- **The browser makes the page,** with one small renderer. The preview and the published site therefore cannot differ. The finished files go through the same check and publishing as an upload.
+- Photos are made smaller in the browser first, which also removes where they were taken.
+- What the owner typed is kept in the browser until it is published, photos too.
+- Example pictures are drawings. They are only for the preview and are never published.
+- Each site made from a template keeps **its own copy of that template** and the answers, in `data/admin/made/`. Changing or deleting the template never touches the site, and its answers can always be edited. They belong to one version of the files, so "Undo" also brings back the answers from before, and uploading other files turns it into an ordinary site.
+
+### 7.3 The owner's own
+
+- Upload a ZIP, start from a simple page in the editor, or copy any template.
+- "Copy instructions" gives text for any AI assistant that explains the format above.
+- The name is only a label. A template is known by its id, and two can have the same name.
+- The editor has three parts: page, style and questions. A mistake is named with its line, the preview keeps the last version that worked, and saving waits until it is fixed.
+- The seven that are included cannot be changed, because an update would undo it. A copy can.
+- They are kept in `data/admin/templates/<id>/`, up to 20 MB each.
+
+## 8. Opens
+
+The app shows how often each site was opened, by day, for up to three months back.
+
+- **What counts:** a page of the site that is opened from outside it, after the gate. Moving between its pages does not count, nor do its other files. A right answer at the gate counts once.
+- **What does not:** previews by the owner, and programs that say they are one, such as the link previews of chat apps.
+- **What is kept:** a number per site and day, and when the site was last opened. No address, place, device or anything else about a visitor. The same person opening a site twice counts twice.
+- Days follow the owner's time zone, which the browser tells the admin.
+- Counts are kept for 190 days, to compare three months with the three before.
+
+The client counts in memory and writes `data/opens/<site id>.json` every few seconds and when it stops. A crash can lose those seconds. The admin only reads these files and deletes those of deleted sites. The client is the side that strangers talk to, so the admin does not trust what is in them: a file that is too large or does not fit the format counts as empty.
+
+## 9. Data
+
+### 9.1 Files on disk
 
 ```text
 data/
   admin/
-    owner.json            password hash, session signing key
-    staging/<id>/         uploads waiting to be published
-    icons/<site id>/      the icon choice and its images
+    owner.json             password hash, key that signs logins
+    groups.json            the groups and the sites in each
+    uploads/<id>.json      what is known about an upload or draft
+    icons/<site id>/       the icon choice and its images
+    made/<site id>/        answers and template copy, for each version
+    templates/<id>/        the owner's own templates
   shares/
+    settings.json          share address, time zone, key that signs previews
+    drafts/<id>/           files of an upload or draft
     links/
-      k7QmXr4vTn9d        holds the site's id
+      k7QmXr4vTn9d         holds the site's id
     aliases/
-      mum-birthday        holds the site's id
+      mum-birthday         holds the site's id
     sites/
       <id>/
         site.json
-        files/<version>/  the current files
+        files/<version>/   the current files, and the ones before for a day
+  opens/
+    <site id>.json         counts, written by the client
 ```
 
 `site.json`:
@@ -393,9 +534,11 @@ data/
   "alias": "mum-birthday",
   "enabled": true,
   "version": "20261216T101500Z-4f2a",
+  "previous": "20261215T180000Z-91bc",
   "gate": {
     "prompt": "Where did we first meet?",
-    "answerHash": "scrypt$..."
+    "answerHash": "scrypt$...",
+    "from": "Mira"
   },
   "unlockKey": "base64...",
   "createdAt": "2026-12-16T10:15:00Z",
@@ -403,15 +546,17 @@ data/
 }
 ```
 
-`gate` is `null` for an open site, and `alias` is left out when there is none.
+`gate` is `null` for an open site. `alias`, `previous` and `from` are left out when there is none.
 
-### 7.2 Why not a database
+Drafts are in `shares/` so that the client can show a preview of them. Without a signed preview address it never serves one.
 
-There is one writer, a few dozen sites, and one kind of lookup: token to site. Plain files cover that, and they let the client mount its data read-only. SQLite's usual WAL mode makes that awkward, because readers normally need to write a shared-memory file. A backup is also just a copy of the folder.
+### 9.2 Why not a database
 
-Move to SQLite if the app ever needs several owners, search across many sites, or visit history.
+There is one writer for each folder, a few dozen sites, and one kind of lookup: token to site. Plain files cover that, and they let the client mount its data read-only. SQLite's usual WAL mode makes that awkward, because readers normally need to write a shared-memory file. A backup is also just a copy of the folder.
 
-### 7.3 Keeping files consistent
+Move to SQLite if the app ever needs several owners or thousands of sites.
+
+### 9.3 Keeping files consistent
 
 - `site.json` is the source of truth. A link works only if the token in the URL equals the token in `site.json`; the file in `links/` is just an index. Aliases work the same way, with `aliases/` as the index.
 - Every JSON write goes to a temporary file in the same folder, is flushed to disk, then renamed over the old one. Readers see the old or the new version, never half of one.
@@ -419,11 +564,11 @@ Move to SQLite if the app ever needs several owners, search across many sites, o
 - **New link:** write the new index file, update `site.json`, delete the old index file. The old link stops working at the second step.
 - **Moving an alias:** clear it on the old site, write the index file, then set it on the new site.
 - **Delete:** remove the index files, then `site.json`, then the files.
-- On startup the admin removes leftovers: unfinished uploads, unused versions and index files that point nowhere. It also restores index files that are missing.
+- On startup the admin removes leftovers: unfinished uploads, versions that are neither current nor the one before, and index files that point nowhere. It also restores index files that are missing.
 
 The client reads the index and `site.json` on each request and keeps no cache, so every change takes effect at once.
 
-## 8. Response headers
+## 10. Response headers
 
 Every site file is sent with:
 
@@ -443,7 +588,7 @@ Service worker scripts are refused, by checking for the `Service-Worker: script`
 
 Someone who has already opened a site may keep a copy. Turning it off stops new visits; it cannot take back what was seen.
 
-## 9. Optional: Cloudflare Access
+## 11. Optional: Cloudflare Access
 
 The app has no Cloudflare code and behaves the same without it. An owner who uses Cloudflare can add Access in front of either side:
 
@@ -460,59 +605,64 @@ It adds to the built-in login and gate; it does not replace them. A site can use
 - **The server must not be reachable around Cloudflare**, or Access can be bypassed. A Cloudflare Tunnel takes care of this.
 - **Do not force caching on the client hostname.** A "Cache Everything" rule that overrides the app's headers could serve gated files to anyone.
 - **Link previews** in chat apps will not work for sites behind Access.
+- **Previews for the owner** come from the client hostname. If Access is on both, they work when both hostnames are under the same domain.
 
-## 10. Technology
+## 12. Technology
 
 | Part | Choice | Reason |
 |---|---|---|
 | Language | Go, current stable release | Builds one small program with few outside packages to keep updated |
 | Server | Standard library `net/http` | Routing, range requests and `ETag` checks are built in |
 | File access | Standard library `os.Root` | Keeps every file access inside the site's folder, including through symlinks |
-| Pages | Standard library `html/template` | Escapes output by itself; a few forms do not need a front-end framework |
-| Styles | Tailwind's standalone program, with the built files committed | Keeps spacing, colours and corners consistent; building the app needs neither Node nor Tailwind |
+| Owner's pages | Plain JavaScript modules, embedded in the program | The pages are mostly previews, dialogs and editors. A framework would need a build step and weigh more than the app |
+| Visitor's pages | Standard library `html/template` | Two small pages that work without JavaScript |
+| Styles | Plain CSS, two files | Current CSS does what a tool used to be needed for |
 | Font | Plus Jakarta Sans, served by the app itself | No request to another website |
-| Browser code | A little plain JavaScript, embedded in the program | Drag and drop, upload progress, copy and share |
-| ZIP reading | Standard library `archive/zip` | Reads entry by entry, so limits apply during extraction |
+| ZIP files | Standard library `archive/zip` | Reads entry by entry, so limits apply during extraction |
 | Hashing | `golang.org/x/crypto/scrypt` | Maintained by the Go team |
-| Checking files | `golang.org/x/net/html` and a small CSS lexer such as `tdewolff/parse` | Both give the original text of each piece, so a fix changes only the links |
+| Checking files | `golang.org/x/net/html` and a small CSS lexer, `tdewolff/parse` | Both give the original text of each piece, so a fix changes only the links |
+| WebP icons | `golang.org/x/image/webp` | Maintained by the Go team |
 | QR codes | `rsc.io/qr` | Small, and makes the code without any outside service |
-| Data | JSON files | Section 7.2 |
+| Data | JSON files | Section 9.2 |
 
-TypeScript was the other candidate. It would need packages for serving files, uploads and ZIPs, and a larger image. Next.js, the original choice, is more than a few forms and file serving need.
+Building the app needs Go and nothing else.
 
 ```text
 main.go            picks the command: client, admin, healthcheck or forget-password
-styles/            the source of the two stylesheets
 internal/
-  admin/           routes, pages, uploads, login
-  client/          routes, gate, file serving
+  admin/           login, routes, uploads, drafts, groups
+    app/           the browser app: pages, dialogs, editor, star, styles
+  client/          routes, gate, file serving, previews, counting
+  templates/       the seven templates
   check/           finding and fixing links
   icon/            finding and checking icons
-  store/           sites, links, aliases
-  auth/            hashing, signed cookies, guess limits
-  config/          settings
-  web/             page layout, shared headers, starting and stopping
+  store/           sites, links, aliases, settings
+  opens/           writing and reading the counts
+  auth/            hashing, signed values, guess limits
+  config/          what comes from the environment
+  words/           every word that the app shows
+  web/             visitor pages, shared headers, starting and stopping
 ```
 
-- Uploads are streamed straight to the staging folder, not through Go's default form parser, which writes to `/tmp`.
+- Uploads are streamed straight to a draft folder, not through Go's default form parser, which writes to `/tmp`.
 - Both servers set header and idle timeouts, because Go has none by default. Uploads and downloads get long limits so slow connections and video still work.
 
 Both apps ship as **one program in one image, with two start commands**, so they are always the same version. The image holds only that program and runs as a non-root user.
 
-## 11. Deployment
+## 13. Deployment
 
 The setup is in [compose.yaml](../compose.yaml), and [INSTALL.md](./INSTALL.md) explains it.
 
-- One Docker volume holds `data/`. The admin mounts all of it. The client mounts only its `shares` folder, read-only. This needs Docker Engine 26 or newer.
+- One Docker volume holds `data/`. The admin mounts all of it. The client mounts only two of its folders: `shares`, read-only, and `opens`, which it can write. This needs Docker Engine 26 or newer.
 - A volume is used instead of a folder on the server, because Docker gives it the right owner by itself.
-- The client starts after the admin, which makes the `shares` folder.
+- The client starts after the admin, which makes both folders.
 - Both containers have a read-only file system, no extra privileges and no shell.
 - The ports are open only on the server itself, for the proxy to reach.
 
 `TRUST_PROXY` should be narrowed to the proxy's real address where possible.
 
 - Both containers run as the same non-root user.
-- Uploads are written under `data/admin/staging/`, not `/tmp`, so publishing is a rename on one disk. `data/` must be a single mount in the admin container.
+- Uploads are written under `data/shares/drafts/`, not `/tmp`, so publishing is a rename on one disk. `data/` must be a single mount in the admin container.
 - The proxy handles HTTPS and must allow request bodies as large as `MAX_UPLOAD_MB`.
 - Health checks run `healthcheck` from the same program, because the image has no shell or `curl`.
 - The image builds for both AMD64 and ARM64, so a small home server works.
@@ -521,14 +671,16 @@ The setup is in [compose.yaml](../compose.yaml), and [INSTALL.md](./INSTALL.md) 
 
 | Setting | Used by | Meaning |
 |---|---|---|
-| `SHARE_URL` | Both | Public address of the client |
 | `ADMIN_URL` | Admin | Address of the admin |
 | `TRUST_PROXY` | Both | Proxy addresses allowed to state the visitor's address |
 | `MAX_UPLOAD_MB` | Admin | Upload limit, default 95 |
 | `LISTEN` | Both | Address and port inside the container, default `:8080` |
 | `DATA_DIR` | Both | The data folder, default `/data` |
+| `SHARE_URL` | Admin | Only for older installations: the first value of the share address |
 
-## 12. What this protects against
+- **Updating** from a version before this design needs the new `compose.yaml`, because of the `opens` folder. The share address is taken over from `.env`, and the sites and links stay as they are.
+
+## 14. What this protects against
 
 | Situation | Outcome |
 |---|---|
@@ -536,30 +688,42 @@ The setup is in [compose.yaml](../compose.yaml), and [INSTALL.md](./INSTALL.md) 
 | A search engine finds a site | Asked not to index it |
 | A link reaches the wrong person | The gate stops them, or the owner makes a new link |
 | Someone guesses answers | Slowed down; an easy answer can still be guessed |
-| A bad script in a site | Cannot reach the admin; could affect other sites |
+| A bad script in a site | Cannot reach the admin, not even in a preview; could affect other sites |
+| A bad script in a template | Cannot reach the admin or the network while it is filled in; on the published site it is like any script |
 | A harmful ZIP | Rejected during extraction |
-| Someone breaks into the client | Can read sites and answer hashes; cannot change them or reach the owner's login |
+| Someone breaks into the client | Can read sites, drafts and answer hashes, and write wrong counts; cannot change sites or reach the owner's login |
 | Someone who can open a site shares its contents | Not prevented |
 
-## 13. Tests that matter
+## 15. Tests that matter
 
-- **Uploads:** one test file per rule in section 6, and a failed replacement leaves the site working.
+- **Uploads:** one test file per rule in section 6.2, and a failed replacement leaves the site working.
 - **Checks:** each warning appears when it should; a fix changes only root links whose file exists; the copied text contains no link or answer.
 - **Paths:** encoded and double-encoded `..`, and names with accents, non-Latin letters and spaces.
 - **Gate:** every file is covered; a changed gate or new link ends old unlocks; one site's cookie fails on another.
 - **Links:** turned-off, replaced and unknown tokens give identical responses.
 - **Aliases:** forward correctly, move between sites, and stop working when removed or when the site is off.
 - **Setup:** the page disappears once a password exists, and two submissions at once create only one.
-- **Admin:** a request from the client's origin is refused, and the app will not start when both hostnames match.
+- **Admin:** a request from the client's origin is refused, every address needs the login, and a share address with the admin's hostname is refused.
+- **Previews:** an expired or changed address fails; one site's address does not open another; a preview is not counted.
+- **Drafts:** file names follow the upload rules; a draft is not published over newer files; undo brings back files, icon and answers.
+- **Templates:** answers with HTML, scripts and unsafe links come out harmless, in every design; a changed or deleted template leaves its sites as they were.
+- **Opens:** what counts and what does not; a damaged or huge counts file is ignored.
+- **The browser app:** every page at phone, tablet and computer size, light and dark, by keyboard, and without a single breach of its `Content-Security-Policy`.
+- **Updating:** the data of an older version opens with nothing lost.
 - **Real sites in Chromium, Safari and Firefox:** a single HTML file, a multi-page site, a default Vite build and a page with video, each open and gated. Run the root-link sites both as uploaded and after the fix. Include an iPhone and the built-in browsers of chat apps, since most sites are opened from a chat.
 
-## 14. Build order
+## 16. Build order
 
-1. **Sites can be opened.** Site store, client, file serving and root links, using a site placed by hand. Includes the remaining browser tests from section 3.4.
-2. **Sites can be managed.** First password, login, upload, checks and the fix, list, replace, alias, turn off, new link, delete.
-3. **Gate.** Prompt and answer, cookie and limits.
-4. **Release.** Image, compose file, setup and backup guide, and a check with Cloudflare Access on both sides.
+Steps 1 to 6 are built: opening sites, managing them, the gate, the release files, the first look, icons and QR codes. The rest:
 
-If an iPhone or a chat app fails the root-link test, the design still holds: the fix covers HTML and CSS. The warning for links in JavaScript would then need stronger wording, because nothing else would catch them.
+7. **This design.**
+8. **The new look.** The browser app with everything that exists today, the star, light and dark, the share address as a setting, all words in one file.
+9. **Groups.**
+10. **The site page.** Live previews, who sent it, download, WebP icons, undo.
+11. **The editor.** Paste your code, edit files.
+12. **Templates.** The seven, drafts in the browser, editing answers.
+13. **The owner's own templates.**
+14. **Home and opens.**
+15. **Testing.** Section 15 from start to end, on a fresh image and on the data of an older version.
 
-**Possible later:** expiry dates, templates with a form to fill in, emoji as icons, several accepted answers, several aliases per site, a download of a site's files, and a check that loads the site in the owner's browser to find files that fail at run time.
+**Still to do with real devices:** an iPhone, Firefox, the built-in browsers of chat apps, and Cloudflare Access on both sides. If an iPhone or a chat app fails the root-link test, the design still holds: the fix covers HTML and CSS. The warning for links in JavaScript would then need stronger wording, because nothing else would catch them.
