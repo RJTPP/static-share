@@ -1,9 +1,16 @@
+/* The look of the owner's pages. A later rule wins over an earlier one with the same selector, so
+   the order matters. Hover styles are only for a mouse, because a finger leaves them stuck after a
+   tap. The layout follows the width of the app (@container app). Only dialogs and short messages
+   follow the window. */
+
 @font-face {
   font-family: "Plus Jakarta Sans";
   src: url("/_static-share/font.woff2") format("woff2");
   font-weight: 200 800;
   font-display: swap;
 }
+
+/* colours and corners */
 :root[data-mode=dark] {
   color-scheme: dark;
   --page: #18191b;
@@ -65,6 +72,8 @@
   *, ::before, ::after, ::file-selector-button { corner-shape: squircle; }
   .round, .sw, .sw::after, .radio, .spin { corner-shape: round; }
 }
+
+/* plain elements */
 * { box-sizing: border-box; min-width: 0; }
 body {
   margin: 0;
@@ -119,6 +128,8 @@ img, svg { display: block; max-width: 100%; }
 .wrap { flex-wrap: wrap; }
 .grow { flex: 1; }
 .end { justify-content: flex-end; }
+
+/* the page around everything */
 .skip { position: absolute; left: 16px; top: -60px; z-index: 30; }
 .skip:focus { top: 12px; }
 .top { position: sticky; top: 0; z-index: 10; background: var(--page); }
@@ -298,6 +309,8 @@ main { flex: 1; width: 100%; max-width: 1080px; margin: 0 auto; padding: 8px 20p
   flex: none;
 }
 @keyframes spin { to { transform: rotate(1turn); } }
+
+/* fields */
 .f { display: grid; gap: 6px; }
 .f > label, .lab { font-weight: 650; display: flex; justify-content: space-between; gap: 8px; }
 .f > label i, .lab i { font-style: normal; font-weight: 450; color: var(--dim); font-size: 14px; }
@@ -463,6 +476,8 @@ select.in {
   color: var(--dim);
 }
 .chips [aria-pressed=true] { background: var(--main); color: var(--on-main); }
+
+/* panels and lists */
 .panel { background: var(--panel); border-radius: var(--r-l); }
 .pad { padding: 20px; }
 .clip { overflow: hidden; }
@@ -654,6 +669,8 @@ details[open] > summary > .i:last-child { rotate: 90deg; }
 .menu .i { color: var(--main); }
 .menu .bad, .menu .bad .i { color: var(--bad); }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 8px; }
+
+/* dialogs and short messages */
 dialog {
   border: 0;
   padding: 0;
@@ -773,6 +790,8 @@ dialog[open] { animation: up .2s ease-out; }
   .photos li { grid-template-columns: 72px 1fr; }
   .photos li .row { grid-column: 1/-1; justify-content: flex-end; }
 }
+
+/* how things move and answer a press */
 :root { --ease: .2s ease-out; --spring: .35s cubic-bezier(.3,1.6,.5,1); }
 html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 button,
@@ -1342,6 +1361,8 @@ main > .stack > .foot { margin-top: auto; }
   .grid .seg:has(button:nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; }
 }
 .hm { display: grid; gap: 16px; margin-top: 52px; }
+
+/* opens */
 .opens { position: relative; padding: 22px 20px 16px; display: grid; gap: 18px; }
 .opens .peek { left: auto; right: 26px; margin: 0; width: 112px; bottom: calc(100% - 13px); }
 .opens .peek svg { overflow: visible; }
@@ -1484,6 +1505,8 @@ main > .stack > .foot { margin-top: auto; }
   }
   .sites li, .lh { grid-template-columns: 52px minmax(0,1fr) 150px 80px 140px 90px 92px; }
 }
+
+/* the star */
 .alive :is(.e-joy,.e-shut,.e-one,.e-brow,.m-joy,.m-sleep,.m-o,.s-zzz,.s-ask) { display: none; }
 .p-asleep :is(.e-open,.m-smile) { display: none; }
 .p-asleep :is(.e-shut,.m-sleep,.s-zzz) { display: inline; }
