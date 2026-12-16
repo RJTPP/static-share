@@ -722,19 +722,4 @@ The setup is in [compose.yaml](../compose.yaml), and [INSTALL.md](./INSTALL.md) 
 - **Updating:** the data of an older version opens with nothing lost.
 - **Real sites in Chromium, Safari and Firefox:** a single HTML file, a multi-page site, a default Vite build and a page with video, each open and gated. Run the root-link sites both as uploaded and after the fix. Include an iPhone and the built-in browsers of chat apps, since most sites are opened from a chat.
 
-## 16. Build order
-
-Steps 1 to 6 are built: opening sites, managing them, the gate, the release files, the first look, icons and QR codes. The rest:
-
-7. **This design.**
-8. **The new look.** The browser app with everything that exists today, the star, light and dark, the share address as a setting, all words in one file.
-9. **Groups.**
-10. **The site page.** Live previews, who sent it, download, WebP icons, undo.
-11. **The editor.** Paste your code, edit files.
-12. **Templates.** The seven, drafts in the browser, editing answers.
-13. **The owner's own templates.**
-14. **Home and opens.**
-15. **Testing.** Section 15 from start to end, on a fresh image and on the data of an older version.
-16. **A quick first load.** Section 5.3.
-
-**Still to do with real devices:** an iPhone, Firefox, the built-in browsers of chat apps, and Cloudflare Access on both sides. If an iPhone or a chat app fails the root-link test, the design still holds: the fix covers HTML and CSS. The warning for links in JavaScript would then need stronger wording, because nothing else would catch them.
+**Not tested yet with real devices:** an iPhone, Firefox, the built-in browsers of chat apps, and Cloudflare Access on both sides. If an iPhone or a chat app fails the root-link test, the design still holds: the fix covers HTML and CSS. The warning for links in JavaScript would then need stronger wording, because nothing else would catch them.

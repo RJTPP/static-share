@@ -7,7 +7,6 @@
 # Built programs and test output
 /static-share
 /dist/
-/.tools/
 *.test
 *.out
 
@@ -15,5 +14,4 @@
 AGENTS.md
 CLAUDE.md
 .claude/
-/mockups/
 .DS_Store
