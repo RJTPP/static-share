@@ -24,7 +24,7 @@ services:
     ports:
       - "127.0.0.1:${ADMIN_PORT:-8081}:8080"
 
-  # What visitors see. It reads the sites and nothing else.
+  # What visitors see. It reads the sites, and writes only how often they are opened.
   client:
     <<: *app
     mem_limit: 512m
@@ -38,9 +38,14 @@ services:
         read_only: true
         volume:
           subpath: shares
+      - type: volume
+        source: data
+        target: /data/opens
+        volume:
+          subpath: opens
     ports:
       - "127.0.0.1:${SHARE_PORT:-8080}:8080"
-    depends_on: # the admin makes the folder that this one reads
+    depends_on: # the admin makes the folders that this one uses
       admin:
         condition: service_healthy
 

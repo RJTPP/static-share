@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"static-share/internal/config"
+	"static-share/internal/opens"
 	"static-share/internal/store"
 )
 
@@ -21,6 +22,7 @@ type fixture struct {
 	t     *testing.T
 	store *store.Store
 	h     *Handler
+	opens *opens.Recorder
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -34,11 +36,18 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := s.Root().Mkdir("opens", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	counts, err := opens.NewRecorder(filepath.Join(dir, "opens"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() { s.Close(); r.Close() })
 	if _, err := s.ChangeSettings(func(c *store.Settings) { c.ShareURL = "https://share.example.com" }); err != nil {
 		t.Fatal(err)
 	}
-	return &fixture{t, s, New(&config.Config{}, r)}
+	return &fixture{t, s, New(&config.Config{}, r, counts), counts}
 }
 
 func (s *fixture) stage(files map[string]string) string {

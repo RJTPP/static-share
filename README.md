@@ -17,7 +17,7 @@ You need Go 1.27 or newer and Git.
 
 Run the tests with `go test ./...`.
 
-The owner's pages are plain JavaScript modules and one stylesheet in `internal/admin/app/`, built into the program as they are. Every word that the app shows is in `internal/words/en.json`.
+The owner's pages are plain JavaScript modules and one stylesheet in `internal/admin/app/`, built into the program as they are. Every word that the app shows is in `internal/words/en.json`, and the text that explains templates to an AI assistant is in `en.ai.txt` next to it.
 
 To run the app without Docker, start each part in its own terminal, the admin first:
 

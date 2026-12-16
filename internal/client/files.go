@@ -23,6 +23,7 @@ type served struct {
 	base    string // its address, such as /s/<token>/
 	id      string // for the log
 	version string // empty when the files can change
+	counted bool   // opening it counts
 }
 
 // serveFile sends one file. name is the decoded path after the base.
@@ -43,12 +44,16 @@ func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, from served,
 		return
 	}
 
+	isPage := strings.HasPrefix(contentType(found), "text/html")
+	if from.counted && isPage && fromOutside(r, from.base) {
+		h.countOpen(r, from.id)
+	}
 	head := w.Header()
 	web.PrivateHeaders(head)
 	head.Set("Content-Type", contentType(found))
 	if from.version == "" {
 		head.Set("Cache-Control", "no-store")
-		if info, err := f.Stat(); err == nil && strings.HasPrefix(contentType(found), "text/html") && info.Size() <= maxFollowed {
+		if info, err := f.Stat(); err == nil && isPage && info.Size() <= maxFollowed {
 			page, err := io.ReadAll(f)
 			if err != nil {
 				slog.Error("could not read a draft", "site", from.id, "error", web.Cause(err))

@@ -15,7 +15,7 @@ export const dialogs = {};
 
 /* the frame */
 
-const places = [["/", "nav.sites", "sites"], ["/templates", "nav.templates", "templates"], ["/settings", "nav.settings", "settings"]];
+const places = [["/", "nav.home", "home"], ["/sites", "nav.sites", "sites"], ["/templates", "nav.templates", "templates"], ["/settings", "nav.settings", "settings"]];
 
 export const heading = (text) => h`<h1 tabindex="-1">${text}</h1>`;
 
@@ -288,17 +288,14 @@ device.addEventListener("change", show);
 
 // setMode cross-fades the whole page at once, so text never sits on a half-changed background.
 export function setMode(value) {
-  const change = () => {
-    try { localStorage.setItem("theme", value); } catch {}
-    show();
-  };
+  try { localStorage.setItem("theme", value); } catch {}
   const page = document.documentElement;
   page.classList.add("still");
   const done = () => page.classList.remove("still");
   if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    document.startViewTransition(change).finished.finally(done);
+    document.startViewTransition(show).finished.finally(done);
   } else {
-    change();
+    show();
     setTimeout(done, 60);
   }
 }

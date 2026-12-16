@@ -94,7 +94,7 @@ The `chown` line gives the files back to the app's user, because Docker copies t
 
 Sites deleted and links replaced after the backup will work again, so check the list of sites.
 
-**Update.** Make a backup, get the new version, then run `docker compose up -d --build`. If your `.env` still has `SHARE_URL`, the app takes that address over the first time. After that it is changed in Settings, and you can remove the line.
+**Update.** Make a backup, get the new version, then run `docker compose up -d --build`. If you keep a `compose.yaml` of your own, give the client the `opens` folder as in the new one; without it, opens are not counted. If your `.env` still has `SHARE_URL`, the app takes that address over the first time. After that it is changed in Settings, and you can remove the line.
 
 **Forgotten password.** This removes the password and keeps the sites. Then open the owner address straight away and create a new one:
 

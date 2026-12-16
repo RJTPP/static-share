@@ -64,6 +64,9 @@ func load(env func(string) string, admin bool) (*Config, error) {
 // SharesDir is the part of the data folder that the client reads.
 func (c *Config) SharesDir() string { return filepath.Join(c.DataDir, "shares") }
 
+// OpensDir is the part that the client writes.
+func (c *Config) OpensDir() string { return filepath.Join(c.DataDir, "opens") }
+
 // Errors from Origin.
 var (
 	ErrNotAddress = errors.New("config: not a web address")

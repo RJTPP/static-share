@@ -8,8 +8,8 @@ import { answers } from "./reach.js";
 export const drawing = (name) => h`<div class="sketch"><b>${name}</b><i></i><i></i><i></i></div>`;
 
 // preview shows a site as on a screen of the given width.
-export const preview = (url, name, width = 1280) =>
-  h`<div class="canvas fr" data-preview="${url}" data-width="${width}">${drawing(name)}</div>`;
+export const preview = (url, name, width = 1280, look = "") =>
+  h`<div class="canvas fr ${look}" data-preview="${url}" data-width="${width}">${drawing(name)}</div>`;
 
 // fit keeps a page in a frame as wide as its screen, and makes the whole thing smaller.
 export const fit = new ResizeObserver((all) => {

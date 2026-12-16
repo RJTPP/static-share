@@ -93,6 +93,7 @@ func (h *Handler) unlock(w http.ResponseWriter, r *http.Request) {
 	}
 	h.perVisitor.GiveBack(visitor)
 	h.perSite.GiveBack(all)
+	h.countOpen(r, site.ID)
 	http.SetCookie(w, &http.Cookie{
 		Name: unlockCookie, Value: auth.Sign(site.UnlockKey, "site "+site.ID, time.Now().Add(unlockLife)),
 		Path: "/s/" + site.Token + "/", MaxAge: int(unlockLife.Seconds()),

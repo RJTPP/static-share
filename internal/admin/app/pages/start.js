@@ -24,7 +24,6 @@ forms.setup = (form, button) => {
   if (password.length < 8) return refuse("password", t("password.short", { n: 8 }));
   return busy(button, async () => {
     await call("POST", "setup", { password });
-    await ownZone();
     history.replaceState(null, "", "/");
     await route.enter("in");
   }, (problem) => (problem.status === 409 ? route.enter("login") : refuse("password", problem.message)));
@@ -39,7 +38,6 @@ forms.login = (form, button) => {
   if (!password) return refuse("password", t("login.needed"));
   return busy(button, async () => {
     await call("POST", "login", { password });
-    await ownZone();
     await route.enter("in");
   }, (problem) => {
     if (problem.status === 429) {
@@ -52,8 +50,18 @@ forms.login = (form, button) => {
   });
 };
 
-// Days are counted in the owner's time zone. Only the browser knows it.
-const ownZone = () => call("PUT", "settings", { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" }).catch(() => {});
+// Days are counted in the owner's time zone, and only the browser knows it. ownZone returns true if
+// it changed.
+export async function ownZone() {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  if (timeZone === state.timeZone) return false;
+  try {
+    await call("PUT", "settings", { timeZone });
+    return true;
+  } catch {
+    return false; // the next visit tries again
+  }
+}
 
 dialogs.forgot = () => {
   const [before, after] = t("login.forgotText").split("{command}");

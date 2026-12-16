@@ -12,6 +12,7 @@ import { actions, busy, cancel, closeDialog, closeMenu, dialogs, field, heading,
 import { route } from "../route.js";
 import { gateFields, readGate } from "../gate.js";
 import { relist, who } from "./sites.js";
+import { sitePanel } from "../opens.js";
 import "./groups.js";
 
 // short is the link without https:// and the last slash.
@@ -50,11 +51,12 @@ ${site.live ? linkBox(site) : h`<p class="dim">${t("site.offText")}</p>`}
 <div class="live"><label for="live">${t(site.live ? "sites.live" : "sites.off")}</label><input class="sw" type="checkbox" role="switch" id="live" ${site.live && "checked"} data-in="live" data-id="${id}"></div>
 </section>
 <div class="stack l">
+${sitePanel(site)}
 ${group(site.template && leads(`/sites/${id}/answers`, "edit", t("fill.edit"), ""), leads(`/sites/${id}/files`, "file", t("site.files"), size(site.size)))}
 ${group(opens(id, "gate", "lock", t("gate.title"), who(site)), opens(id, "link", "link", t("site.link"), site.alias || t("site.random")))}
 ${group(opens(id, "name", "edit", t("name.title"), ""), opens(id, "icon", "picture", t("icon.title"), ""))}
 ${group(opens(id, "delete", "delete", t("site.delete"), "", true))}
-</div></div>`, { back: ["/", t("sites.title")], right: menuButton(site, h`data-full="yes"`) });
+</div></div>`, { back: ["/sites", t("sites.title")], right: menuButton(site, h`data-full="yes"`) });
 }
 
 // again shows the page that the owner is on with what is true now. A page where something is being
@@ -261,7 +263,7 @@ actions.delete = (button) => {
       await route.draw({ stay: true });
       $("h1").focus({ preventScroll: true });
     } else {
-      await route.go("/", { replace: true });
+      await route.go("/sites", { replace: true });
     }
     toast(t("delete.done", { name }));
   });

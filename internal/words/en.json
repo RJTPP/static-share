@@ -87,6 +87,7 @@
     "changed": "Share address changed"
   },
   "nav": {
+    "home": "Home",
     "sites": "Sites",
     "templates": "Templates",
     "settings": "Settings"
@@ -124,7 +125,8 @@
     "continue": "Continue",
     "emptyTitle": "Show something off",
     "emptyText": "Add a site, then send its link.",
-    "emptyButton": "Add your first site"
+    "opens": "Opens",
+    "opensTip": "In the last 7 days"
   },
   "who": {
     "anyone": "Anyone",
@@ -565,5 +567,43 @@
     "badPart": "“{name}” in “uses” is not a part that templates can use.",
     "badFile": "{file} can’t be part of a template.",
     "tooLong": "This template is too long to keep."
+  },
+  "home": {
+    "recent": "Recent",
+    "opened": "Opened {when}",
+    "none": "No opens yet",
+    "noneText": "Send a link to get started."
+  },
+  "opens": {
+    "count": {
+      "one": "{count} open",
+      "other": "{count} opens"
+    },
+    "time": "Time",
+    "chart": "Opens over time",
+    "week": "7 days",
+    "month": "30 days",
+    "quarter": "3 months",
+    "weekBefore": "the week before",
+    "monthBefore": "the 30 days before",
+    "quarterBefore": "the 3 months before",
+    "same": "Same as {before}",
+    "more": "{count} more than {before}",
+    "fewer": "{count} fewer than {before}",
+    "weekOf": "Week of {day}",
+    "earlier": "Earlier",
+    "later": "Later",
+    "all": "Show all",
+    "bySite": "By site",
+    "none": "No opens.",
+    "moreSites": {
+      "one": "{n} more",
+      "other": "{n} more"
+    },
+    "notYet": "Not opened yet",
+    "now": "just now",
+    "share": "{percent}% of all opens.",
+    "smallShare": "Less than 1% of all opens.",
+    "last": "Last opened {when}."
   }
 }

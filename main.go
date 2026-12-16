@@ -4,6 +4,7 @@ package main
 import (
 	"cmp"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"static-share/internal/admin"
 	"static-share/internal/client"
 	"static-share/internal/config"
+	"static-share/internal/opens"
 	"static-share/internal/store"
 	"static-share/internal/web"
 )
@@ -58,8 +60,18 @@ func runClient() error {
 		return err
 	}
 	defer sites.Close()
+	counts, err := opens.NewRecorder(cfg.OpensDir())
+	if err != nil { // visitors should still see the sites
+		slog.Warn("opens are not counted, because the folder for them cannot be written; check the volumes in compose.yaml", "error", web.Cause(err))
+	}
+	defer counts.Close()
+	go func() {
+		for range time.Tick(5 * time.Second) {
+			counts.Save()
+		}
+	}()
 	return web.Serve(&http.Server{
-		Addr: cfg.Listen, Handler: client.New(cfg, sites),
+		Addr: cfg.Listen, Handler: client.New(cfg, sites, counts),
 		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
 		WriteTimeout: time.Hour, // a long video on a slow connection
 		IdleTimeout:  2 * time.Minute,

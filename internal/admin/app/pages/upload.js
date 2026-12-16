@@ -29,7 +29,7 @@ export async function waysPage() {
 <a class="way" href="/templates"><span class="fan" aria-hidden="true" inert>${fan}</span><span class="btn">${t("new.template")}</span><span class="dim">${t("new.templateHint")}</span></a>
 <a class="way" href="/new/upload"><span class="box" aria-hidden="true">${icon("upload")}<i>index.html</i><i>style.css</i><i>photo.jpg</i></span><span class="btn">${t("new.uploadTitle")}</span><span class="dim">${t("new.uploadHint")}</span></a>
 <a class="way" href="/new/code"><span class="box snip" aria-hidden="true">${snippet}</span><span class="btn">${t("edit.paste")}</span><span class="dim">${t("new.codeHint")}</span></a>
-</div></div>`, { back: ["/", t("sites.title")] });
+</div></div>`, { back: ["/sites", t("sites.title")] });
 }
 
 const snippet = ["<h1>Hello</h1>", '<p class="new">', "  It’s me", "</p>"].map((line) => h`<code>${raw(paint("html", line).trimEnd())}</code>`);
@@ -123,7 +123,7 @@ let shown = null;
 
 export async function checkPage(id) {
   shown = await call("GET", `uploads/${id}`);
-  return shell(checkView(), { back: shown.siteId ? [`/sites/${shown.siteId}/files`, t("files.title")] : ["/", t("sites.title")] });
+  return shell(checkView(), { back: shown.siteId ? [`/sites/${shown.siteId}/files`, t("files.title")] : ["/sites", t("sites.title")] });
 }
 
 function checkView() {
@@ -171,7 +171,7 @@ dialogs.discard = () => ({
 actions.discard = (button) => busy(button, async () => {
   await call("DELETE", `uploads/${shown.id}`);
   goneWaiting();
-  await route.go(shown.siteId ? `/sites/${shown.siteId}` : "/", { replace: true });
+  await route.go(shown.siteId ? `/sites/${shown.siteId}` : "/sites", { replace: true });
   toast(t("check.discarded"));
 });
 
@@ -184,5 +184,5 @@ export async function livePage(id) {
   return shell(h`<div class="live-p"><div class="stack l center">${stage(preview(site.preview, site.name), { party: true, opening: true, mood: "happy" })}${heading(t("live.title", { name: site.name }))}</div>
 <section class="panel pad stack l"><div class="qr-sm">${code(site, codes.marked, site.icon.found ? "site" : "app")}</div>${linkBox(site, true)}</section>
 <ul class="panel rows clip"><li><button class="line one" data-do="dialog" data-name="gate" data-id="${id}">${icon("lock")}<span>${t("gate.title")}</span><em>${who(site)}</em>${icon("next")}</button></li>
-<li><a class="line one" href="/sites/${id}">${icon("sites")}<span>${t("live.manage")}</span><em></em>${icon("next")}</a></li></ul></div>`, { back: ["/", t("sites.title")] });
+<li><a class="line one" href="/sites/${id}">${icon("sites")}<span>${t("live.manage")}</span><em></em>${icon("next")}</a></li></ul></div>`, { back: ["/sites", t("sites.title")] });
 }

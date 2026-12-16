@@ -8,6 +8,7 @@ import { holder } from "./stage.js";
 import { blind } from "./art.js";
 import { poke } from "./star.js";
 import * as start from "./pages/start.js";
+import { homePage } from "./pages/home.js";
 import { sitesPage } from "./pages/sites.js";
 import { sitePage } from "./pages/site.js";
 import { filesPage } from "./pages/files.js";
@@ -22,7 +23,8 @@ import { leaving, route } from "./route.js";
 // Each page gets the parts of the address that are in brackets. It returns what to show, or
 // undefined when there is no such thing.
 const pages = [
-  [/^\/$/, sitesPage],
+  [/^\/$/, homePage],
+  [/^\/sites$/, sitesPage],
   [/^\/sites\/([0-9a-f]{16})$/, sitePage],
   [/^\/sites\/([0-9a-f]{16})\/files$/, filesPage],
   [/^\/sites\/([0-9a-f]{16})\/live$/, livePage],
@@ -92,7 +94,10 @@ async function draw({ stay = false } = {}) {
 route.draw = draw;
 route.enter = async (state) => {
   session = state;
-  if (session === "in") await refresh();
+  if (session === "in") {
+    await refresh();
+    if (await start.ownZone()) await refresh();
+  }
   await draw();
 };
 
@@ -174,7 +179,7 @@ document.addEventListener("visibilitychange", async () => {
   if (document.hidden || session !== "in" || Date.now() - seen < 30000 || leaving.unsaved()) return;
   seen = Date.now();
   try { await refresh(); } catch { return; }
-  if (/^\/(sites\/[0-9a-f]{16})?$/.test(location.pathname) && !$("dialog[open], .menu")) draw({ stay: true });
+  if (/^\/(sites(\/[0-9a-f]{16})?)?$/.test(location.pathname) && !$("dialog[open], .menu")) draw({ stay: true });
 });
 addEventListener("offline", () => toast(t("error.offline")));
 

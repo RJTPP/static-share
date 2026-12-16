@@ -476,6 +476,7 @@ func (h *Handler) deleteSite(w http.ResponseWriter, r *http.Request) {
 	}
 	h.icons.remove(r.PathValue("id"))
 	h.made.remove(r.PathValue("id"))
+	_ = h.opens.Remove(r.PathValue("id") + ".json") // if that fails, it is tidied up later
 	if err := h.groups.forget(r.PathValue("id")); err != nil {
 		slog.Error("could not take a site out of its group", "error", web.Cause(err))
 	}

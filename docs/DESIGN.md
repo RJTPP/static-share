@@ -493,7 +493,7 @@ The page uses a very small language: `{{name}}` is an answer, `{{#name}}...{{/na
 
 ## 8. Opens
 
-The app shows how often each site was opened, by day, for up to three months back.
+The app shows how often each site was opened, by day or week, over 7 days, 30 days or 3 months, and compares that with the time before. The list of sites shows the last 7 days.
 
 - **What counts:** a page of the site that is opened from outside it, after the gate. Moving between its pages does not count, nor do its other files. A right answer at the gate counts once.
 - **What does not:** previews by the owner, and programs that say they are one, such as the link previews of chat apps.
@@ -501,7 +501,7 @@ The app shows how often each site was opened, by day, for up to three months bac
 - Days follow the owner's time zone, which the browser tells the admin.
 - Counts are kept for 190 days, to compare three months with the three before.
 
-The client counts in memory and writes `data/opens/<site id>.json` every few seconds and when it stops. A crash can lose those seconds. The admin only reads these files and deletes those of deleted sites. The client is the side that strangers talk to, so the admin does not trust what is in them: a file that is too large or does not fit the format counts as empty.
+The client counts in memory and writes `data/opens/<site id>.json` every few seconds and when it stops. A crash can lose those seconds. The admin only reads these files and deletes those of deleted sites. The client is the side that strangers talk to, so the admin does not trust what is in them: a file that is too large or does not fit the format counts as empty. If the client cannot write there, visitors still see the sites and the log says that nothing is counted.
 
 ## 9. Data
 

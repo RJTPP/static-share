@@ -1,4 +1,4 @@
-// Package client serves sites to visitors. It only reads the sites.
+// Package client serves sites to visitors. It only reads the sites, and counts how often they are opened.
 package client
 
 import (
@@ -12,6 +12,7 @@ import (
 
 	"static-share/internal/auth"
 	"static-share/internal/config"
+	"static-share/internal/opens"
 	"static-share/internal/store"
 	"static-share/internal/web"
 )
@@ -20,14 +21,15 @@ import (
 type Handler struct {
 	cfg        *config.Config
 	sites      *store.Reader
-	perVisitor *auth.Limiter // wrong answers by one visitor on one site
-	perSite    *auth.Limiter // wrong answers on one site
+	opens      *opens.Recorder // nil when nothing is counted
+	perVisitor *auth.Limiter   // wrong answers by one visitor on one site
+	perSite    *auth.Limiter   // wrong answers on one site
 }
 
 // New makes the visitor side of the app.
-func New(cfg *config.Config, sites *store.Reader) *Handler {
+func New(cfg *config.Config, sites *store.Reader, counts *opens.Recorder) *Handler {
 	return &Handler{
-		cfg: cfg, sites: sites,
+		cfg: cfg, sites: sites, opens: counts,
 		perVisitor: auth.NewLimiter(10, 15*time.Minute), perSite: auth.NewLimiter(100, time.Hour),
 	}
 }
@@ -94,7 +96,7 @@ func (h *Handler) site(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer files.Close()
-	h.serveFile(w, r, served{files, "/s/" + site.Token + "/", site.ID, site.Version}, file)
+	h.serveFile(w, r, served{files: files, base: "/s/" + site.Token + "/", id: site.ID, version: site.Version, counted: true}, file)
 }
 
 // preview handles /p/<what>/..., which shows the owner a site or a draft without its gate. It is the

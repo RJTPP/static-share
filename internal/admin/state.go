@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode"
 
+	"static-share/internal/opens"
 	"static-share/internal/store"
 	"static-share/internal/web"
 )
@@ -30,6 +31,8 @@ type siteJSON struct {
 	Updated time.Time `json:"updated"`
 	Version string    `json:"version"` // changes with the files
 	Preview string    `json:"preview"` // where the owner sees it without its gate
+	Opens   []int     `json:"opens"`   // by day, up to today; days before the first open are left out
+	Last    string    `json:"last"`    // when it was opened last
 	// Made from a template, so its answers can be changed but not its files.
 	Template bool `json:"template"`
 }
@@ -53,6 +56,7 @@ func (h *Handler) siteJSON(c *store.Site) siteJSON {
 	}
 	v.Letter, v.Tone = tile(c.Name, c.ID)
 	v.Size, v.Count = h.sizes.of(h.sites, c)
+	v.Opens, v.Last = h.opensOf(c.ID, time.Now())
 	return v
 }
 
@@ -91,13 +95,14 @@ func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
 	out := struct {
 		ShareURL    string     `json:"shareUrl"`
 		TimeZone    string     `json:"timeZone"`
+		Today       string     `json:"today"` // the last day of the opens
 		MaxUploadMB int64      `json:"maxUploadMB"`
 		Free        int64      `json:"free"` // bytes on the disk
 		Sites       []siteJSON `json:"sites"`
 		Waiting     []waiting  `json:"waiting"`
 		Groups      []group    `json:"groups"`
 	}{
-		ShareURL: settings.ShareURL, TimeZone: settings.TimeZone, MaxUploadMB: h.cfg.MaxUpload >> 20,
+		ShareURL: settings.ShareURL, TimeZone: settings.TimeZone, Today: time.Now().In(opens.Zone(settings.TimeZone)).Format(time.DateOnly), MaxUploadMB: h.cfg.MaxUpload >> 20,
 		Free: h.uploads.free(), Sites: make([]siteJSON, len(sites)), Waiting: []waiting{},
 	}
 	for i, c := range sites {

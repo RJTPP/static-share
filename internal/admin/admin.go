@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +34,7 @@ type Handler struct {
 	made    made
 
 	templates *ownTemplates
+	opens     *os.Root // written by the client
 	logins    *auth.Limiter
 	sizes     sizes
 	mux       *http.ServeMux
@@ -56,8 +58,12 @@ func New(cfg *config.Config, sites *store.Store) (*Handler, error) {
 		templates: &ownTemplates{root: sites.Root()},
 		logins:    auth.NewLimiter(5, 15*time.Minute), mux: http.NewServeMux(),
 	}
+	if h.opens, err = openOpens(sites.Root()); err != nil {
+		return nil, err
+	}
 	h.made.tidy(sites)
 	h.templates.tidy(true)
+	h.tidyOpens()
 	if err := h.firstSettings(); err != nil {
 		return nil, err
 	}
@@ -133,6 +139,7 @@ func (h *Handler) Tidy() {
 	}
 	h.made.tidy(h.sites)
 	h.templates.tidy(false)
+	h.tidyOpens()
 }
 
 // open lists the few addresses that work without a login.
