@@ -21,7 +21,8 @@ const longest = 1_000_000; // the largest file to edit, in bytes
 const first = "index.html";
 
 // The draft that is open: its id and address, the site it belongs to, its files, the one that is
-// shown, the page in the preview, and what the owner changed. A file knows its text once it was read.
+// shown, the page in the preview, and what the owner changed. A file knows its text once it was read,
+// and "stored" is the text that the server has.
 let draft = null;
 let wide = false;
 let tab = "edit";
@@ -36,7 +37,7 @@ async function read(file) {
   if (file.text !== undefined || file.picture) return;
   const response = await fetch(`/api/${server(file.path)}`);
   if (!response.ok) throw Object.assign(new Error(t("error.server")), { status: response.status });
-  if (isText(file.path) && file.size <= longest) file.text = await response.text();
+  if (isText(file.path) && file.size <= longest) file.text = file.stored = await response.text();
   else if (isPicture(file.path)) file.picture = await picture(file.path, await response.blob());
 }
 const picture = (path, blob) => {
@@ -64,24 +65,32 @@ function changed() {
   if (button) button.textContent = t(draft.site ? "edit.publish" : "edit.next");
 }
 
+// save sends every text that the server does not have yet. A failure leaves them marked, so the next
+// save tries again and nothing is published without them.
+async function save() {
+  clearTimeout(later);
+  later = undefined;
+  for (const file of draft.files) {
+    if (file.text === undefined || file.text === file.stored) continue;
+    const { text } = file;
+    await write(file.path, text);
+    file.stored = text;
+  }
+  await queue;
+}
+
 function typed() {
   const file = current();
   file.size = new Blob([file.text]).size;
   changed();
   clearTimeout(later);
-  later = setTimeout(() => {
-    later = undefined;
-    attempt(write(file.path, file.text).then(() => show()));
-  }, 350);
+  later = setTimeout(() => attempt(save().then(() => show())), 350);
 }
-// settled waits until everything that was typed is on the server.
-async function settled() {
-  if (later) {
-    clearTimeout(later);
-    later = undefined;
-    await write(draft.at, current().text);
-  }
-  await queue;
+
+// hold keeps the owner from changing files while they are being published.
+function hold(on) {
+  const part = $(".compose .edit");
+  if (part) part.inert = on;
 }
 
 /* the page */
@@ -127,6 +136,10 @@ async function page(site, files, at) {
   { back: site ? [`/sites/${site.id}/files`, t("files.title")] : ["/new", t("sites.new")] });
 }
 
+// resumes says whether there is work on this page already. That is so when the owner had to log in
+// again in the middle of it.
+const resumes = (site) => Boolean(draft?.changed) && draft.site === site;
+
 async function open(body) {
   forget();
   tab = "edit";
@@ -138,6 +151,7 @@ async function open(body) {
 export async function editPage(id, at = "") {
   const site = find(id);
   if (!site || site.template) return undefined;
+  if (resumes(id)) return page(site, draft.files, draft.at);
   await open({ site: id });
   draft.site = id;
   return page(site, draft.files, decodeURIComponent(at));
@@ -145,10 +159,11 @@ export async function editPage(id, at = "") {
 
 // codePage starts a new site with a small page that works.
 export async function codePage() {
+  if (resumes(undefined)) return page(null, draft.files, draft.at);
   await open({});
   const text = starter(t("starter.title"), t("starter.heading"), t("starter.text"));
   await write(first, text);
-  draft.files = [{ path: first, size: text.length, text }];
+  draft.files = [{ path: first, size: text.length, text, stored: text }];
   return page(null, draft.files, first);
 }
 
@@ -162,11 +177,16 @@ export function forget() {
   draft = null;
 }
 
+let opening = 0;
+
 // openFile shows another file. The preview follows when it is a page.
 async function openFile(path, { load = false } = {}) {
+  const mine = draft;
+  const turn = ++opening;
+  // Until the other file is here, what the owner types still belongs to the one on the screen.
+  await read(draft.files.find((f) => f.path === path));
+  if (draft !== mine || turn !== opening) return;
   draft.at = path;
-  await read(current());
-  if (!draft || draft.at !== path) return;
   fill($("#tools"), tools());
   fill($("#codebox"), box());
   colour();
@@ -204,8 +224,11 @@ inputs.code = (code) => {
   return typed();
 };
 inputs.pickFile = async (input) => {
-  await attempt(settled().then(() => openFile(input.value)));
-  $("#pick")?.focus();
+  await attempt(openFile(input.value));
+  const pick = $("#pick");
+  if (!pick) return;
+  pick.value = draft.at; // also when the file could not be read
+  pick.focus();
 };
 actions.editTab = (button) => {
   tab = button.dataset.value;
@@ -219,7 +242,7 @@ actions.editWide = (button) => {
 };
 
 actions.deleteFile = () => attempt((async () => {
-  await settled();
+  await save();
   const file = current();
   const mine = draft;
   // The file is kept here until the owner leaves, so it can come back.
@@ -233,7 +256,8 @@ actions.deleteFile = () => attempt((async () => {
   toast(t("edit.deleted", { name: file.path }), () => attempt((async () => {
     if (draft !== mine) return;
     await write(file.path, body);
-    draft.files = [...draft.files.filter((f) => f.path !== file.path), file];
+    if (file.text !== undefined) file.stored = file.text;
+    put(file);
     changed();
     await openFile(file.path, { load: true });
   })()));
@@ -261,7 +285,7 @@ ${field("file-name", t("edit.orEmpty"), { max: 120, more: h`placeholder="${t("ed
 });
 inputs.addFiles = (input, files) => files.length && attempt((async () => {
   if (files.some((f) => /\.zip$/i.test(f.name))) return toast(t("edit.zip"));
-  await settled();
+  await save();
   const known = draft.files.some((f) => f.path === files[0].name);
   for (const file of files) put(await take(file.name, file));
   changed();
@@ -275,9 +299,9 @@ actions.createFile = (button) => {
   if (!/^[\p{L}\p{N}_][\p{L}\p{N}_.\- /]*$/u.test(path) || path.includes("..") || !isText(path)) return refuse("file-name", t("edit.nameBad"));
   if (draft.files.some((f) => f.path.toLowerCase() === path.toLowerCase())) return refuse("file-name", t("edit.nameTaken"));
   return busy(button, async () => {
-    await settled();
+    await save();
     await write(path, "");
-    put({ path, size: 0, text: "" });
+    put({ path, size: 0, text: "", stored: "" });
     changed();
     closeDialog(null);
     await openFile(path);
@@ -313,15 +337,23 @@ actions.pasteCode = async () => {
 
 /* publishing */
 
-// problem tells the owner what a visitor would miss. A second press goes on anyway.
+// problemFound tells the owner what a visitor would miss, or that the site has newer files. A second
+// press goes on anyway.
 function problemFound({ kind, link }) {
-  say(t(kind === "missing" ? "edit.missing" : "edit.links", { link }));
+  const button = $(".foot .btn:not(.bare)");
+  if (kind === "newer") {
+    draft.replace = true;
+    say(t("edit.newer"));
+    button.textContent = t("edit.replaceNewer");
+    return;
+  }
   draft.anyway = true;
-  $(".foot .btn:not(.bare)").textContent = t(draft.site ? "edit.anyway" : "edit.goOn");
+  say(t(kind === "missing" ? "edit.missing" : "edit.links", { link }));
+  button.textContent = t(draft.site ? "edit.anyway" : "edit.goOn");
 }
 
 async function publish(details = {}) {
-  const answer = await call("POST", `drafts/${draft.id}/publish`, { ...details, anyway: Boolean(draft.anyway) });
+  const answer = await call("POST", `drafts/${draft.id}/publish`, { ...details, anyway: Boolean(draft.anyway), replace: Boolean(draft.replace) });
   if (answer.problem) {
     problemFound(answer.problem);
     return undefined;
@@ -338,22 +370,26 @@ forms.publishDraft = (form, button) => {
   point(null);
   if (!draft.files.find((f) => f.path === first)?.size) return say(t("edit.empty"));
   return busy(button, async () => {
-    await settled();
+    hold(true);
+    await save();
     if (draft.site) {
       const site = await publish();
-      if (!site) return;
+      if (!site) return hold(false);
       await route.go(`/sites/${site.id}`, { replace: true });
-      filesLive(site);
-      return;
+      return filesLive(site);
     }
+    hold(false); // a new site has a dialog in front of it
     // A new site needs its name and link first. The check comes before those.
     if (!draft.anyway) {
       const { problem } = await call("POST", `drafts/${draft.id}/check`, {});
       if (problem) return problemFound(problem);
     }
     await read(draft.files.find((f) => f.path === first));
-    openDialog("details");
-  }, (problem) => say(problem.message));
+    return openDialog("details");
+  }, (problem) => {
+    hold(false);
+    say(problem.message);
+  });
 };
 
 // The last questions before a new site is live. Templates use the same dialog.

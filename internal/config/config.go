@@ -70,7 +70,8 @@ var (
 	ErrHasPath    = errors.New("config: the address has more than a hostname")
 )
 
-// Origin reads a web address that has only a scheme, a hostname and perhaps a port.
+// Origin reads a web address that has only a scheme, a hostname and perhaps a port. It leaves out the
+// usual port, as browsers do.
 func Origin(value string) (*url.URL, error) {
 	u, err := url.Parse(value)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || u.User != nil {
@@ -79,7 +80,13 @@ func Origin(value string) (*url.URL, error) {
 	if strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "" {
 		return nil, ErrHasPath
 	}
-	return &url.URL{Scheme: u.Scheme, Host: strings.ToLower(u.Host)}, nil
+	host := strings.ToLower(u.Host)
+	if u.Scheme == "https" {
+		host = strings.TrimSuffix(host, ":443")
+	} else {
+		host = strings.TrimSuffix(host, ":80")
+	}
+	return &url.URL{Scheme: u.Scheme, Host: strings.TrimSuffix(host, ":")}, nil
 }
 
 func prefix(s string) (netip.Prefix, error) {

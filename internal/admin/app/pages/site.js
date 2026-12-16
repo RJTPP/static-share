@@ -270,6 +270,8 @@ actions.delete = (button) => {
 /* the icon */
 
 dialogs.icon = (id) => {
+  picture = null;
+  chosen++;
   const site = find(id);
   const option = (value, text, hint, picture) => h`<label class="opt"><input class="radio" type="radio" name="icon" value="${value}" ${site.icon.choice === value && "checked"}><span class="grow">${text}${hint && h`<small>${hint}</small>`}</span><span id="icon-${value}">${picture}</span></label>`;
   return {
@@ -286,6 +288,7 @@ ${option("letter", t("icon.letter"), "", tile(site, "letter"))}</fieldset><div i
 
 const iconProblem = (text) => fill($("#icon-m"), text && h`<p class="err">${icon("alert", true)}${text}</p>`);
 let picture = null;
+let chosen = 0; // a slow picture must not arrive in another dialog
 
 // A phone's photo is often larger than the limit for an icon. It is drawn again at a small size
 // before it is sent, which also leaves out where it was taken.
@@ -305,26 +308,29 @@ inputs.ownIcon = async (input, [file]) => {
   if (!file) return;
   iconProblem("");
   picture = null;
+  const mine = ++chosen;
   const place = $("#icon-own");
   $("[name=icon][value=own]").checked = true;
   try {
-    picture = await shrink(file);
+    const small = await shrink(file);
+    if (mine !== chosen) return;
+    picture = small;
     const image = document.createElement("img");
     image.alt = "";
     image.className = "tile rounded";
     image.src = URL.createObjectURL(picture);
     if (place.isConnected) place.replaceChildren(image);
   } catch {
-    iconProblem(t("icon.wrongType"));
+    if (mine === chosen) iconProblem(t("icon.wrongType"));
   }
 };
 actions.saveIcon = (button) => {
   const { id } = button.dataset;
   const form = new FormData();
-  const chosen = $("[name=icon]:checked").value;
-  form.set("choice", chosen);
-  if (chosen === "own" && picture) form.set("image", picture, "icon");
-  if (chosen === "own" && !picture && !find(id).icon.own) return iconProblem(t("icon.none"));
+  const choice = $("[name=icon]:checked").value;
+  form.set("choice", choice);
+  if (choice === "own" && picture) form.set("image", picture, "icon");
+  if (choice === "own" && !picture && !find(id).icon.own) return iconProblem(t("icon.none"));
   return busy(button, async () => {
     await change("POST", `sites/${id}/icon`, form);
     picture = null;

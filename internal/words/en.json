@@ -458,7 +458,10 @@
     "anyway": "Publish anyway",
     "goOn": "Continue anyway",
     "details": "Link and privacy",
-    "back": "Back"
+    "back": "Back",
+    "folders": "A site can have at most {n} folders.",
+    "newer": "This site got new files while you were editing. You can replace them with yours.",
+    "replaceNewer": "Replace them"
   },
   "starter": {
     "title": "My page",

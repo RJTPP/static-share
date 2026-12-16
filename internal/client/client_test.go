@@ -43,6 +43,9 @@ func newFixture(t *testing.T) *fixture {
 
 func (s *fixture) stage(files map[string]string) string {
 	s.t.Helper()
+	if err := s.store.Root().RemoveAll("staged"); err != nil { // a live site shares its files
+		s.t.Fatal(err)
+	}
 	for name, text := range files {
 		full := filepath.Join(s.store.Root().Name(), "staged", name)
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {

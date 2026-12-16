@@ -74,13 +74,8 @@ func (h *Handler) draftOf(up *upload, id string) error {
 	if err != nil {
 		return err
 	}
-	files, err := h.sites.Files(site)
-	if err != nil {
-		return err
-	}
-	defer files.Close()
 	up.SiteID, up.Version = site.ID, site.Version
-	return h.uploads.copyFiles(files, up.files())
+	return store.CopyTree(h.uploads.root, h.sites.FilesPath(site), up.files())
 }
 
 func (u *uploads) list(up *upload) ([]draftFile, error) {
@@ -158,15 +153,26 @@ func (h *Handler) writeDraftFile(w http.ResponseWriter, r *http.Request) {
 	}
 	err = h.inDraft(r, func(up *upload, files *os.Root, name string) error {
 		count, total := 1, size
+		folders := map[string]bool{}
+		within := func(file string) {
+			for dir := path.Dir(file); dir != "." && !folders[dir]; dir = path.Dir(dir) {
+				folders[dir] = true
+			}
+		}
+		within(name)
 		if err := eachFile(files.FS(), func(other string, n int64) {
 			if other != name {
 				count, total = count+1, total+n
+				within(other)
 			}
 		}); err != nil {
 			return err
 		}
 		if count > maxFiles {
 			return problem("edit.files", "n", maxFiles)
+		}
+		if len(folders) > maxFiles {
+			return problem("edit.folders", "n", maxFiles)
 		}
 		if total > maxUnpacked {
 			return problem("zip.large", "mb", maxUnpacked>>20)
@@ -263,7 +269,8 @@ func (h *Handler) publishDraft(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Name, Alias string
 		Gate        json.RawMessage
-		Anyway      bool
+		Anyway      bool // the problem that was found does not matter
+		Replace     bool // newer files on the site do not matter
 	}
 	if err := readJSON(w, r, &in); err != nil {
 		h.failed(w, r, err)
@@ -289,10 +296,19 @@ func (h *Handler) publishDraft(w http.ResponseWriter, r *http.Request) {
 				return nil, err
 			}
 		}
+		if in.Replace { // the newer files are kept for a day, so this can be undone
+			up.Version = ""
+		}
 		site, err := h.publish(up)
+		if errors.Is(err, store.ErrChanged) {
+			return map[string]any{"problem": check.Problem{Kind: newer}}, nil
+		}
 		if err != nil {
 			return nil, err
 		}
 		return map[string]any{"site": h.siteJSON(site)}, nil
 	})
 }
+
+// newer says that a site got other files while the owner was editing it.
+const newer check.Kind = "newer"

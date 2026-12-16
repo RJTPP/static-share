@@ -359,7 +359,7 @@ An upload is a `.zip`, or one `.html` file that becomes `index.html`.
 3. Make sure there is an `index.html` at the top.
 4. Check the files for likely problems (section 6.3).
 5. No problems: publish. Otherwise show the Check page and wait for the owner.
-6. Publish by moving the folder into the site and pointing the site at it.
+6. Publish by giving the files a place in the site and pointing the site at it. The draft is removed only after that, so a stop halfway loses nothing.
 
 Until step 6 finishes, a site being replaced keeps its old files. An upload that fails shows the reason. A visitor loading a site at the moment of a replacement may need to refresh.
 
@@ -443,7 +443,7 @@ It lists at most 20 problems and 100 file names, with long lines shortened. It n
 
 - **A draft** is a copy of the site's files that the owner works on. Files are only ever replaced, never changed in place, so the copy shares them with the site and takes no time or room. A new site starts with a small page that works. Every change is saved to the draft, and the preview shows the draft. Its pages get a few lines of script there, so that the preview stays at the same place when it loads again. They are not in the files.
 - **"Publish changes"** runs the check, then puts all of it live at once. A file that a page needs and that is not there is named; the owner can add it or publish anyway.
-- If the site got other files in the meantime, the draft is not published over them.
+- If the site got other files in the meantime, the owner is told. Their draft stays, and they can choose to replace those files. That can be undone like any change.
 - **Files** can be added, replaced and deleted, except `index.html`. The rules and limits for uploads apply. There is no renaming.
 - **Text files** up to 1 MB can be edited. Pictures and the rest can only be replaced.
 - The text box is an ordinary one, with colours for HTML, CSS, JavaScript and JSON drawn behind it. The colouring is about 3 KB of our own code. Above 40,000 characters it stays plain, so typing stays fast.

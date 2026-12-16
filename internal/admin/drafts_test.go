@@ -2,9 +2,11 @@ package admin
 
 import (
 	"bytes"
+	"errors"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -84,9 +86,18 @@ func TestEditSite(t *testing.T) {
 	draft = b.draft(site.ID)
 	b.says(b.put(draft+"/files/index.html", "from the draft"), 200)
 	b.says(b.form("sites/"+site.ID+"/files", "file", "a.html", []byte("newer")), 200)
-	b.says(b.ask("POST", draft+"/publish", `{}`), 422, "got new files")
+	b.says(b.ask("POST", draft+"/publish", `{"anyway":true}`), 200, `"kind":"newer"`)
 	if got := b.file(site.ID, "index.html"); got != "newer" {
 		t.Errorf("index.html = %s", got)
+	}
+	b.says(b.get("/api/"+draft+"/files/index.html"), 200, "from the draft") // the work is not lost
+	b.answer(b.ask("POST", draft+"/publish", `{"replace":true}`), &a)
+	if got := b.file(site.ID, "index.html"); got != "from the draft" {
+		t.Errorf("index.html = %s", got)
+	}
+	b.says(b.ask("POST", "sites/"+site.ID+"/undo", `{"version":"`+a.Site.Version+`"}`), 200)
+	if got := b.file(site.ID, "index.html"); got != "newer" {
+		t.Errorf("after the undo: %s", got)
 	}
 	b.says(b.ask("POST", "drafts", `{"site":"0000000000000000"}`), 404)
 	if b.drafts() != 0 {
@@ -146,4 +157,43 @@ func TestOldDraftInUse(t *testing.T) {
 	if err != nil || time.Since(up.CreatedAt) > time.Minute {
 		t.Errorf("the draft is %v old: %v", time.Since(up.CreatedAt), err)
 	}
+}
+
+func TestDraftFolders(t *testing.T) {
+	b := loggedIn(t)
+	draft := b.draft("")
+	root := filepath.Join(b.dir, "shares", draft, "files")
+	for i := range maxFiles / 2 {
+		dir := filepath.Join(root, strconv.Itoa(i), "x")
+		if err := errors.Join(os.MkdirAll(dir, 0o755), os.WriteFile(filepath.Join(dir, "a"), nil, 0o644)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b.says(b.put(draft+"/files/one/more/a.txt", "x"), 422, "folders")
+	b.says(b.put(draft+"/files/1/x/b.txt", "x"), 200)
+}
+
+// TestCleanUpDuringSave checks that the decision to remove a draft is made under the lock.
+func TestCleanUpDuringSave(t *testing.T) {
+	b := loggedIn(t)
+	draft := b.draft("")
+	up, err := b.h.uploads.get(strings.TrimPrefix(draft, "drafts/"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	up.CreatedAt = up.CreatedAt.Add(-uploadLife - time.Minute)
+	if err := b.h.uploads.write(up); err != nil {
+		t.Fatal(err)
+	}
+	b.h.uploads.mu.Lock() // a save is going on
+	done := make(chan bool)
+	go func() { b.h.Tidy(); close(done) }()
+	time.Sleep(50 * time.Millisecond)
+	up.CreatedAt = time.Now()
+	if err := b.h.uploads.write(up); err != nil {
+		t.Fatal(err)
+	}
+	b.h.uploads.mu.Unlock()
+	<-done
+	b.says(b.put(draft+"/files/index.html", "x"), 200)
 }

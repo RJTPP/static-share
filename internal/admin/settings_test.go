@@ -41,7 +41,7 @@ func TestShareAddress(t *testing.T) {
 	} {
 		b.says(b.ask("PUT", "settings", `{"shareUrl":"`+value+`"}`), 422, want)
 	}
-	for _, value := range []string{"http://localhost:8080", "http://192.0.2.7:8080", "http://[2001:db8::1]:80"} {
+	for _, value := range []string{"http://localhost:8080", "http://192.0.2.7:8080", "http://[2001:db8::1]:8080"} {
 		b.says(b.ask("PUT", "settings", `{"shareUrl":"`+value+`"}`), 200, value)
 	}
 }

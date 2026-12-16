@@ -56,7 +56,7 @@ func (h *Handler) replace(w http.ResponseWriter, r *http.Request) {
 	}
 	_, up, err := h.receive(w, r)
 	if err == nil {
-		up.SiteID, up.Name = site.ID, site.Name
+		up.SiteID, up.Name, up.Version = site.ID, site.Name, site.Version
 	}
 	h.checkUpload(w, r, up, err)
 }
@@ -161,7 +161,7 @@ func (h *Handler) checkUpload(w http.ResponseWriter, r *http.Request, up *upload
 func (h *Handler) publish(up *upload) (*store.Site, error) {
 	if up.SiteID != "" {
 		site, err := h.sites.Replace(up.SiteID, up.files(), up.Version)
-		if errors.Is(err, store.ErrChanged) {
+		if errors.Is(err, store.ErrChanged) && !up.Draft { // a draft can hold hours of work, so it stays
 			h.uploads.remove(up.ID)
 			return nil, problem("check.newer")
 		}
@@ -331,16 +331,10 @@ func (h *Handler) recheck(w http.ResponseWriter, r *http.Request) {
 		h.failed(w, r, problem("error.diskFull"))
 		return
 	}
-	files, err := h.sites.Files(site)
-	if err != nil {
-		h.failed(w, r, err)
-		return
-	}
-	defer files.Close()
 	up, err := h.uploads.begin()
 	if err == nil {
 		up.SiteID, up.Name, up.Recheck, up.Version = site.ID, site.Name, true, site.Version
-		err = h.uploads.copyFiles(files, up.files())
+		err = store.CopyTree(h.uploads.root, h.sites.FilesPath(site), up.files())
 	}
 	h.checkUpload(w, r, up, err)
 }

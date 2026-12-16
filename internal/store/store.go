@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"log/slog"
 	"os"
 	"path"
 	"slices"
@@ -52,6 +51,9 @@ func Open(dataDir string) (*Store, error) {
 	return s, s.sweep()
 }
 
+// FilesPath is where the site's current files are, inside Root.
+func (s *Store) FilesPath(c *Site) string { return s.path("sites", c.ID, "files", c.Version) }
+
 // Root is the whole data folder.
 func (s *Store) Root() *os.Root { return s.root }
 
@@ -78,7 +80,8 @@ func (s *Store) List() ([]*Site, error) {
 	return sites, nil
 }
 
-// Create adds a site with a new id from NewID, and moves the files in from dir, a path inside Root.
+// Create adds a site with a new id from NewID and the files in dir, a path inside Root. dir stays, so
+// nothing is lost if this stops halfway. The caller removes it afterwards.
 func (s *Store) Create(id, name string, gate *Gate, dir string) (*Site, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -95,15 +98,14 @@ func (s *Store) Create(id, name string, gate *Gate, dir string) (*Site, error) {
 		ID: id, Name: name, Token: token, Enabled: true, Version: newVersion(now),
 		Gate: gate, UnlockKey: randomBytes(32), CreatedAt: now, UpdatedAt: now,
 	}
-	if err := s.moveFiles(c, dir); err != nil {
-		return nil, err
+	err = s.takeFiles(c, dir)
+	if err == nil {
+		err = s.writeFile(s.path("links", token), []byte(c.ID))
 	}
-	err = s.writeFile(s.path("links", token), []byte(c.ID))
 	if err == nil {
 		err = s.write(c) // the site exists from here on
 	}
 	if err != nil {
-		s.giveBack(c, dir)
 		s.remove("links", token)
 		s.remove("sites", c.ID)
 		return nil, err
@@ -115,7 +117,7 @@ func (s *Store) Create(id, name string, gate *Gate, dir string) (*Site, error) {
 const keepPrevious = 24 * time.Hour
 
 // Replace swaps the site's files for those in dir, a path inside Root. The link stays, and the files
-// before are kept for a while. With a version, it returns ErrChanged when the site's files are not
+// before are kept for a while. dir stays, as for Create. With a version, it returns ErrChanged when the site's files are not
 // that version any more.
 func (s *Store) Replace(id, dir, version string) (*Site, error) {
 	s.mu.Lock()
@@ -131,11 +133,12 @@ func (s *Store) Replace(id, dir, version string) (*Site, error) {
 	oldest := c.Previous
 	c.UpdatedAt = time.Now().UTC().Truncate(time.Second)
 	c.Previous, c.Version = c.Version, newVersion(c.UpdatedAt)
-	if err := s.moveFiles(c, dir); err != nil {
-		return nil, err
+	err = s.takeFiles(c, dir)
+	if err == nil {
+		err = s.write(c) // the new files are live from here on
 	}
-	if err := s.write(c); err != nil {
-		s.giveBack(c, dir)
+	if err != nil {
+		s.remove("sites", id, "files", c.Version)
 		return nil, err
 	}
 	if oldest != "" {
@@ -184,9 +187,11 @@ func (s *Store) Tidy(now time.Time) error {
 		}
 		old := c.Previous
 		c.Previous = ""
-		if err = errors.Join(err, s.write(c)); err == nil {
-			s.remove("sites", id, "files", old)
+		if writeErr := s.write(c); writeErr != nil { // the next time tries again
+			err = errors.Join(err, writeErr)
+			continue
 		}
+		s.remove("sites", id, "files", old)
 	}
 	return err
 }
@@ -332,19 +337,8 @@ func (s *Store) write(c *Site) error {
 
 func (s *Store) writeFile(name string, data []byte) error { return WriteFile(s.root, name, data) }
 
-func (s *Store) moveFiles(c *Site, dir string) error {
-	files := s.path("sites", c.ID, "files")
-	if err := s.root.MkdirAll(files, 0o755); err != nil {
-		return err
-	}
-	return s.root.Rename(dir, path.Join(files, c.Version))
-}
-
-// giveBack returns the files after a change that did not finish, so it can be tried again.
-func (s *Store) giveBack(c *Site, dir string) {
-	if err := s.root.Rename(s.path("sites", c.ID, "files", c.Version), dir); err != nil {
-		slog.Error("could not return files to the upload", "site", c.ID, "error", err)
-	}
+func (s *Store) takeFiles(c *Site, dir string) error {
+	return CopyTree(s.root, dir, s.path("sites", c.ID, "files", c.Version))
 }
 
 // remove deletes something that no site uses any more. A failure is harmless: the next sweep

@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"os"
 	"path"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -101,51 +100,6 @@ func (u *uploads) receive(up *upload, r io.Reader, fileName string) error {
 	return u.root.Remove(temp)
 }
 
-// copyFiles copies a site's files to dir, a new folder. Files are never changed in place, only
-// replaced, so the copy can share them with the site and takes no time or room.
-func (u *uploads) copyFiles(files *os.Root, dir string) error {
-	if err := u.root.Mkdir(dir, 0o755); err != nil {
-		return err
-	}
-	into, err := u.root.OpenRoot(dir)
-	if err != nil {
-		return err
-	}
-	defer into.Close()
-	return fs.WalkDir(files.FS(), ".", func(name string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		if err := into.MkdirAll(path.Dir(name), 0o755); err != nil {
-			return err
-		}
-		if err := u.link(files, name, into); err == nil {
-			return nil
-		}
-		f, err := files.Open(name) // a disk without such links
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		_, err = save(into, name, f, maxUnpacked)
-		return err
-	})
-}
-
-// link gives a file a second name in another folder. Both folders are inside the data folder.
-func (u *uploads) link(from *os.Root, name string, to *os.Root) error {
-	inside := func(root *os.Root) (string, error) { return filepath.Rel(u.root.Name(), root.Name()) }
-	old, err := inside(from)
-	if err != nil {
-		return err
-	}
-	target, err := inside(to)
-	if err != nil {
-		return err
-	}
-	return u.root.Link(path.Join(filepath.ToSlash(old), name), path.Join(filepath.ToSlash(target), name))
-}
-
 // check looks for problems and keeps the result.
 func (u *uploads) check(up *upload) error {
 	files, err := u.root.OpenRoot(up.files())
@@ -165,17 +119,12 @@ func (u *uploads) fix(up *upload) error {
 	if up.Fixed {
 		return nil // a double click
 	}
-	old, err := u.root.OpenRoot(up.files())
-	if err != nil {
-		return err
-	}
-	defer old.Close()
 	fixed := *up
 	fixed.Fixed = true
 	if err := u.root.RemoveAll(fixed.files()); err != nil {
 		return err
 	}
-	if err := u.copyFiles(old, fixed.files()); err != nil {
+	if err := store.CopyTree(u.root, up.files(), fixed.files()); err != nil {
 		return err
 	}
 	files, err := u.root.OpenRoot(fixed.files())
@@ -255,28 +204,33 @@ func (u *uploads) remove(id string) {
 // clear removes uploads that waited too long. On startup it also removes unfinished ones.
 func (u *uploads) clear(starting bool) {
 	for _, e := range u.entries() {
-		up, err := u.get(e.Name())
-		if err != nil {
-			unfinished := errors.Is(err, store.ErrNotFound)
-			if !unfinished {
-				slog.Error("could not read an upload", "error", err)
-			}
-			info, statErr := e.Info()
-			if starting && unfinished || statErr == nil && time.Since(info.ModTime()) > uploadLife {
-				u.remove(e.Name())
-			}
-			continue
+		u.clearOne(e, starting)
+	}
+}
+
+// clearOne decides and removes under one lock, so it cannot remove a draft that was saved just now.
+func (u *uploads) clearOne(e fs.DirEntry, starting bool) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	up, err := u.get(e.Name())
+	if err != nil {
+		unfinished := errors.Is(err, store.ErrNotFound)
+		if !unfinished {
+			slog.Error("could not read an upload", "error", err)
 		}
-		if time.Since(up.CreatedAt) > uploadLife {
-			u.mu.Lock()
-			u.remove(up.ID)
-			u.mu.Unlock()
-		} else if starting { // a fix that stopped halfway leaves the folder that does not count
-			other := *up
-			other.Fixed = !up.Fixed
-			if err := u.root.RemoveAll(other.files()); err != nil {
-				slog.Error("could not remove files left by a fix", "error", err)
-			}
+		info, statErr := e.Info()
+		if starting && unfinished || statErr == nil && time.Since(info.ModTime()) > uploadLife {
+			u.remove(e.Name())
+		}
+		return
+	}
+	if time.Since(up.CreatedAt) > uploadLife {
+		u.remove(up.ID)
+	} else if starting { // a fix that stopped halfway leaves the folder that does not count
+		other := *up
+		other.Fixed = !up.Fixed
+		if err := u.root.RemoveAll(other.files()); err != nil {
+			slog.Error("could not remove files left by a fix", "error", err)
 		}
 	}
 }

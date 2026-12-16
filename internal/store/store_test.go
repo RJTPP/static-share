@@ -22,7 +22,7 @@ func open(t *testing.T, dir string) *Store {
 // stage makes a folder with one file, ready to publish.
 func stage(t *testing.T, s *Store, text string) string {
 	t.Helper()
-	if err := errors.Join(s.root.MkdirAll("staged", 0o755), s.root.WriteFile("staged/index.html", []byte(text), 0o644)); err != nil {
+	if err := errors.Join(s.root.RemoveAll("staged"), s.root.MkdirAll("staged", 0o755), s.root.WriteFile("staged/index.html", []byte(text), 0o644)); err != nil {
 		t.Fatal(err)
 	}
 	return "staged"
@@ -325,7 +325,7 @@ func TestReplaceOnlyTheExpectedVersion(t *testing.T) {
 }
 
 // TestFailedWriteGivesFilesBack makes site.json impossible to replace.
-func TestFailedWriteGivesFilesBack(t *testing.T) {
+func TestFailedWriteKeepsTheNewFiles(t *testing.T) {
 	s := open(t, t.TempDir())
 	c := create(t, s, "first")
 	dir := filepath.Join(s.root.Name(), "shares", "sites", c.ID)
@@ -339,6 +339,48 @@ func TestFailedWriteGivesFilesBack(t *testing.T) {
 	}
 	if _, err := s.root.Stat("staged/index.html"); err != nil {
 		t.Errorf("the new files are gone: %v", err)
+	}
+	if n := versions(t, s, c.ID); n != 1 {
+		t.Errorf("%d versions are kept", n)
+	}
+}
+
+// TestStoppedReplace covers a stop after the files were taken and before the site uses them.
+func TestStoppedReplace(t *testing.T) {
+	dir := t.TempDir()
+	s := open(t, dir)
+	c := create(t, s, "first")
+	half := *c
+	half.Version = "20991231T000000Z-00000000"
+	must(t, s.takeFiles(&half, stage(t, s, "second")))
+	s = open(t, dir)
+	if versions(t, s, c.ID) != 1 || content(t, s, c.Token) != "first" {
+		t.Error("the half-finished change was not cleared up")
+	}
+	if b, err := s.root.ReadFile("staged/index.html"); err != nil || string(b) != "second" {
+		t.Errorf("the new files are gone: %v", err)
+	}
+}
+
+// TestTidyGoesOn checks that one site that cannot be written does not keep the others' old files.
+func TestTidyGoesOn(t *testing.T) {
+	s := open(t, t.TempDir())
+	a, b := create(t, s, "a"), create(t, s, "b")
+	for _, c := range []*Site{a, b} { // whichever comes first
+		for _, each := range []*Site{a, b} {
+			_, err := s.Replace(each.ID, stage(t, s, "new"), "")
+			must(t, err)
+		}
+		dir := filepath.Join(s.root.Name(), "shares", "sites", c.ID)
+		must(t, os.Chmod(dir, 0o555))
+		if s.Tidy(time.Now().Add(2*keepPrevious)) == nil {
+			t.Error("want an error")
+		}
+		must(t, os.Chmod(dir, 0o755))
+	}
+	must(t, s.Tidy(time.Now().Add(2*keepPrevious)))
+	if versions(t, s, a.ID) != 1 || versions(t, s, b.ID) != 1 {
+		t.Errorf("%d and %d versions are kept", versions(t, s, a.ID), versions(t, s, b.ID))
 	}
 }
 

@@ -32,3 +32,15 @@ func TestLoad(t *testing.T) {
 		})
 	}
 }
+
+func TestOriginAsBrowsersWriteIt(t *testing.T) {
+	for value, want := range map[string]string{
+		"https://Share.Example.com:443/": "https://share.example.com", "http://share.example.com:80": "http://share.example.com",
+		"https://share.example.com:80": "https://share.example.com:80", "http://[2001:db8::1]:80": "http://[2001:db8::1]",
+		"https://share.example.com:8443": "https://share.example.com:8443", "https://share.example.com:": "https://share.example.com",
+	} {
+		if u, err := Origin(value); err != nil || u.String() != want {
+			t.Errorf("%s: %v, %v", value, u, err)
+		}
+	}
+}

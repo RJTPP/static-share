@@ -399,3 +399,17 @@ func TestPreviewAddresses(t *testing.T) {
 	}
 	b.says(b.form("uploads", "file", "a.html", []byte("x")), 200, `"preview":"https://share.example.com/p/draft-`)
 }
+
+// TestWaitingReplacementIsOlder covers two tabs: a replacement that waits on the Check page must not
+// go over files that were published meanwhile.
+func TestWaitingReplacementIsOlder(t *testing.T) {
+	b := loggedIn(t)
+	id := b.site("One").ID
+	var a siteAnswer
+	b.answer(b.form("sites/"+id+"/files", "file", "a.zip", problemZip(t)), &a)
+	b.says(b.form("sites/"+id+"/files", "file", "a.html", []byte("newer")), 200)
+	b.says(b.ask("POST", "uploads/"+a.Upload+"/publish", `{"anyway":true}`), 422, "got new files")
+	if got := b.file(id, "index.html"); got != "newer" {
+		t.Errorf("index.html = %s", got)
+	}
+}
