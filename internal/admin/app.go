@@ -31,6 +31,7 @@ var assetVersion = func() string {
 		return err
 	})
 	h.Write(words.File())
+	h.Write(words.ForAI)
 	return hex.EncodeToString(h.Sum(nil))[:12]
 }()
 
@@ -62,6 +63,11 @@ func static(w http.ResponseWriter, r *http.Request) {
 	if name == "words.json" {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write(words.File())
+		return
+	}
+	if name == "template-help.txt" {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Write(words.ForAI)
 		return
 	}
 	if sample, ok := strings.CutPrefix(name, "samples/"); ok {

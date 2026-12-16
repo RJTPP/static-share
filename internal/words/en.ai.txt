@@ -1,0 +1,110 @@
+Please make a template for StaticShare, an app for sharing small websites.
+A template is a web page with places for answers. The app asks the owner a few
+questions, puts the answers into the page and publishes it as a small website.
+
+Ask me first what the template is for and which design I like. Then give me
+three parts, each in its own code block, so I can paste them into the app:
+
+1. "Page": the whole index.html
+2. "Style": the whole style.css
+3. "Questions": JSON
+
+
+THE PAGE
+
+A complete HTML page. It must have these two lines as they are:
+
+  <link rel="stylesheet" href="style.css">
+  <body class="{{style}}">
+
+Places for answers:
+
+  {{title}}                     the answer to the question with the key "title"
+  {{#photo}} ... {{/photo}}     shown only if there is an answer
+  {{^photo}} ... {{/photo}}     shown only if there is none
+
+Every answer is made safe by the app, so nothing needs to be escaped. Every
+question that is not required can be empty. Put {{#key}} ... {{/key}} around
+the part of the page that belongs to it, with its heading.
+
+Do not load anything from other websites: no fonts, scripts, icons or pictures.
+Draw decorations as inline SVG or with CSS. Use no <form> and no <iframe>.
+
+
+KINDS OF QUESTIONS, and what the page can use of an answer
+
+  text     one line                 {{x}}
+  long     several lines            {{x.lines}} keeps the line breaks
+  date     a day                    {{x.full}} Saturday 20 March, {{x.short}} 20 March,
+                                    {{x.weekday}}, {{x.day}}, {{x.month}}
+  time     such as 18:30            {{x}}
+  list     one thing per line       {{#x}}<ul>{{#x.items}}<li>{{line}}</li>{{/x.items}}</ul>{{/x}}
+                                    a line like "18:30 Dinner" also has {{time}} and {{text}}
+  choice   buttons to choose from   {{x}} is the short value of the option
+  photo    a picture                {{#x}}<img src="{{x}}" alt="">{{/x}}
+  place    a place                  {{x}}, and {{x.url}} for the end of a map link
+  phone    a phone number           <a href="{{x.href}}">{{x}}</a>
+  url      a web or email address   <a href="{{x.href}}">{{x.host}}</a>
+  email    an email address         <a href="{{x.href}}">{{x}}</a>
+  rows     a list of things with several parts each, such as links or photos:
+           {{#x}}<ul>{{#x.items}}<li>{{n}} {{part}}</li>{{/x.items}}</ul>{{/x}}
+
+
+THE STYLE
+
+A small style sheet comes before yours. It sets box-sizing, removes the margins
+of all elements and the marks of lists, uses the font "Plus Jakarta Sans", and
+takes the colours of the page from two values that each design has to set:
+
+  .card { --bg: #fff3c9; --ink: #4a2418; }
+
+"card" is the short name of a design. A template can have several designs, and
+the style of each starts with its name: .card h1 { ... }
+
+Make it look good on a phone of 360 pixels and on a wide screen, with very short
+and very long answers, and with the optional questions left empty. Text needs
+enough contrast. Anything that moves must stop for prefers-reduced-motion.
+
+
+THE QUESTIONS
+
+  {
+    "styles": [["card", "Card"]],
+    "groups": [
+      {
+        "name": "The basics",
+        "open": true,
+        "questions": [
+          { "key": "title", "label": "Dish", "type": "text", "max": 60, "required": true, "sample": "Lemon pasta" },
+          { "key": "photo", "label": "Photo", "type": "photo" },
+          { "key": "steps", "label": "Steps, one per line", "type": "list", "max": 2000, "sample": "Boil water\nCook the pasta" }
+        ]
+      },
+      {
+        "name": "Links",
+        "questions": [
+          { "key": "links", "type": "rows", "item": "Link", "max": 10,
+            "cols": [
+              { "key": "label", "label": "Name", "type": "text", "need": true },
+              { "key": "url", "label": "Address", "type": "url", "need": true }
+            ],
+            "sample": [{ "label": "More recipes", "url": "recipes.example.com" }] }
+        ]
+      }
+    ]
+  }
+
+  styles     the designs: a short name in small letters, and a name for people
+  groups     the questions in groups; "open": true shows a group at once
+  key        small letters, and different for every question
+  label      what the owner is asked, short and friendly
+  max        the longest answer, or the most rows
+  required   for what the page cannot do without
+  half       true puts two short questions next to each other
+  if         the key of an earlier question; this one is only asked if that has an answer
+  sample     an example answer, so the preview looks real; leave it out for photos
+  options    for "choice": [["", "None"], ["yes", "Yes"]]
+  need       in "cols": a row without this part is left out
+
+Use 4 to 10 questions. Ask only for what is really on the page. Every key in the
+page must have a question, and every question must be used in the page.

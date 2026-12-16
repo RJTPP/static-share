@@ -15,7 +15,10 @@ let loading = null;
 
 // loadTemplates asks the server once, and again when the list has changed.
 export function loadTemplates(again = false) {
-  if (again) loading = null;
+  if (again) {
+    loading = null;
+    known.clear(); // a template can have new pictures
+  }
   loading ??= call("GET", "templates").then((answer) => { ({ shared, templates } = answer); }, (problem) => {
     loading = null;
     throw problem;
@@ -25,14 +28,33 @@ export function loadTemplates(again = false) {
 export const template = (id) => templates.find((one) => one.id === id);
 
 // The answers that the app shows as an example.
-export const examples = (one) => structuredClone(Object.fromEntries(questionsOf(one).map((q) => [q.key, q.sample ?? (q.type === "rows" ? [] : "")])));
+export function examples(one) {
+  const picture = (path) => (one.pictures?.includes(path) ? `example/${one.id}/${path}` : isExample(path) ? path : "");
+  const answers = {};
+  for (const q of questionsOf(one)) {
+    let value = structuredClone(q.sample) ?? (q.type === "rows" ? [] : "");
+    if (q.type === "photo") value = picture(value);
+    if (q.type === "rows") {
+      value = Array.isArray(value) ? value : [];
+      for (const c of q.cols.filter((one) => one.type === "photo")) for (const row of value) row[c.key] = picture(row[c.key]);
+    }
+    answers[q.key] = value;
+  }
+  return answers;
+}
 
-// Example pictures are drawings. They are named samples/... and are never published.
-export const isExample = (path) => typeof path === "string" && path.startsWith("samples/");
-const drawings = new Map();
+// Example pictures are never published. Those of the app are drawings named samples/..., and those of
+// an own template are called example/<id>/...
+export const isExample = (path) => typeof path === "string" && /^(samples|example)\//.test(path);
+const kinds = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif" };
+const known = new Map();
 export function example(path) {
-  if (!drawings.has(path)) drawings.set(path, fetch(here(path)).then((r) => r.blob()).then((blob) => new Blob([blob], { type: "image/svg+xml" })));
-  return drawings.get(path);
+  if (!known.has(path)) {
+    const [, id, name] = /^example\/(\w+)\/(.+)$/.exec(path) || [];
+    const from = id ? `/api/templates/${id}/pictures/${name.split("/").map(encodeURIComponent).join("/")}` : here(path);
+    known.set(path, fetch(from).then((r) => r.blob()).then((blob) => new Blob([blob], { type: kinds[path.split(".").pop().toLowerCase()] })));
+  }
+  return known.get(path);
 }
 
 // Everything that a template needs besides its answers.

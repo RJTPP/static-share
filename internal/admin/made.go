@@ -13,7 +13,6 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"static-share/internal/store"
-	"static-share/internal/templates"
 	"static-share/internal/web"
 )
 
@@ -93,11 +92,6 @@ func (m made) tidy(sites *store.Store) {
 			slog.Error("could not tidy up a site's answers", "site", e.Name(), "error", web.Cause(err))
 		}
 	}
-}
-
-// listTemplates sends all templates with their text, and the parts that they share.
-func (h *Handler) listTemplates(w http.ResponseWriter, r *http.Request) {
-	reply(w, map[string]any{"shared": templates.Shared, "templates": templates.Builtin})
 }
 
 // showMade sends how a site was made.

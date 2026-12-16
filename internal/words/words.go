@@ -14,6 +14,11 @@ import (
 //go:embed en.json
 var file []byte
 
+// ForAI is the text that explains templates to an AI assistant. The owner copies it.
+//
+//go:embed en.ai.txt
+var ForAI []byte
+
 // File returns the words as JSON, for the browser.
 func File() []byte { return file }
 

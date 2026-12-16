@@ -1820,3 +1820,7 @@ summary.line.top-line { grid-template-columns: 1fr auto; }
 @container app (min-width:900px) {
   .compose .view { position: sticky; top: 80px; align-self: start; }
 }
+@media (min-width:720px) {
+  dialog .drop .pc { display: inline; }
+  dialog .drop .ph-t { display: none; }
+}

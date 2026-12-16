@@ -280,7 +280,9 @@ A new page or layout gets a mockup before it is built.
 | `GET /templates`, `GET /sites/:id/made`, `PUT /drafts/:id/made` | Templates with their text; how a site was made |
 | `POST /drafts`, `GET`, `PUT` and `DELETE /drafts/:id/files/*`, `POST /drafts/:id/check`, `/publish`, `DELETE /drafts/:id` | The editor |
 | `POST /groups`, `PATCH` and `DELETE /groups/:id`, `PUT /sites/:id/group` | Groups; put a site in one |
-| `GET`, `POST /templates`, `GET`, `PUT`, `DELETE /templates/:id`, `POST /templates/:id/copy` | Templates |
+| `POST /templates`, `PUT` and `DELETE /templates/:id`, `POST /templates/:id/copy` | The owner's own templates |
+| `POST /templates/upload` | A template as a ZIP. With `?pending` it waits until the editor saves it |
+| `GET /templates/:id/download`, `GET /templates/:id/pictures/*` | A template as a ZIP; its example pictures |
 
 Every address except `/session`, `/setup` and `/login` needs the login. An error is a short sentence for the owner, ready to show.
 

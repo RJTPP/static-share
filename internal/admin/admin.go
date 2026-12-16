@@ -31,9 +31,11 @@ type Handler struct {
 	icons   *icons
 	groups  *groups
 	made    made
-	logins  *auth.Limiter
-	sizes   sizes
-	mux     *http.ServeMux
+
+	templates *ownTemplates
+	logins    *auth.Limiter
+	sizes     sizes
+	mux       *http.ServeMux
 
 	mu       sync.Mutex
 	settings store.Settings // as they were last saved
@@ -51,9 +53,11 @@ func New(cfg *config.Config, sites *store.Store) (*Handler, error) {
 	}
 	h := &Handler{
 		cfg: cfg, sites: sites, uploads: up, owner: &ownerStore{root: sites.Root()}, icons: pictures, groups: &groups{root: sites.Root()}, made: made{root: sites.Root()},
-		logins: auth.NewLimiter(5, 15*time.Minute), mux: http.NewServeMux(),
+		templates: &ownTemplates{root: sites.Root()},
+		logins:    auth.NewLimiter(5, 15*time.Minute), mux: http.NewServeMux(),
 	}
 	h.made.tidy(sites)
+	h.templates.tidy(true)
 	if err := h.firstSettings(); err != nil {
 		return nil, err
 	}
@@ -98,6 +102,13 @@ func (h *Handler) routes() {
 
 	on("GET /api/uploads/{id}", h.showUpload)
 	on("GET /api/templates", h.listTemplates)
+	on("POST /api/templates", h.saveTemplate)
+	on("POST /api/templates/upload", h.addTemplate)
+	on("PUT /api/templates/{id}", h.saveTemplate)
+	on("DELETE /api/templates/{id}", h.deleteTemplate)
+	on("POST /api/templates/{id}/copy", h.copyTemplate)
+	on("GET /api/templates/{id}/download", h.downloadTemplate)
+	on("GET /api/templates/{id}/pictures/{path...}", h.templatePicture)
 
 	on("POST /api/drafts", h.startDraft)
 	on("PUT /api/drafts/{id}/made", h.writeMade)
@@ -121,6 +132,7 @@ func (h *Handler) Tidy() {
 		slog.Error("could not tidy up the sites", "error", web.Cause(err))
 	}
 	h.made.tidy(h.sites)
+	h.templates.tidy(false)
 }
 
 // open lists the few addresses that work without a login.
