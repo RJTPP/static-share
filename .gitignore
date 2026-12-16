@@ -1,0 +1,17 @@
+# Card data and settings from running the app
+/data/
+.env
+.env.*
+!.env.example
+
+# Built programs and test output
+/static-share
+/dist/
+*.test
+*.out
+
+# Local notes and tools
+AGENTS.md
+CLAUDE.md
+.claude/
+.DS_Store
