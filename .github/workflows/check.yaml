@@ -1,0 +1,46 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call: # a release runs the same checks first
+
+permissions:
+  contents: read
+
+jobs:
+  code:
+    name: Code
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+      - name: Formatting
+        run: |
+          gofmt -l . | tee unformatted
+          test ! -s unformatted
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  image:
+    name: Image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ADMIN_URL: http://127.0.0.1:8081
+      COMPOSE_FILE: compose.yaml:compose.build.yaml
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and start
+        run: docker compose up -d --build --wait --wait-timeout 60
+      - name: Both parts answer
+        run: |
+          curl -fsS http://127.0.0.1:8081/api/session | grep '"setup"'
+          curl -fsS http://127.0.0.1:8080/healthz
+      - name: Logs
+        if: failure()
+        run: docker compose logs

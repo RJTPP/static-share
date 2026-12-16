@@ -1,0 +1,9 @@
+# Builds the image from this folder instead of taking the published one:
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
+x-app: &app
+  build: .
+  image: static-share
+
+services:
+  admin: *app
+  client: *app

@@ -2,13 +2,20 @@
 
 For a local trial, you need Docker Engine 26 or newer and Docker Compose. For a public installation, you also need a server, two hostnames and a reverse proxy that handles HTTPS. Once setup is complete, the owner uses a browser.
 
-Start in the folder containing `compose.yaml`. If you already have a `.env` file, edit it in place and keep your existing settings.
+In a new, empty folder, download the two files that StaticShare needs. Run every command in this guide from that folder.
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/RJTPP/static-share/main/compose.yaml
+curl -fsSL -o .env https://raw.githubusercontent.com/RJTPP/static-share/main/.env.example
+```
+
+`.env` holds your settings. If you already have one, keep it and download only `compose.yaml`.
 
 ## Try it on your own computer
 
 No domain or proxy is needed for this.
 
-1. Copy `.env.example` to `.env` and set:
+1. In `.env`, set:
 
    ```text
    ADMIN_URL=http://127.0.0.1:8081
@@ -17,7 +24,7 @@ No domain or proxy is needed for this.
 2. Start it:
 
    ```bash
-   docker compose up -d --build
+   docker compose up -d
    ```
 
 3. Open <http://127.0.0.1:8081> and create the password. When the app asks where people will open your sites, type `http://localhost:8080`.
@@ -43,8 +50,8 @@ flowchart LR
 ```
 
 1. **Choose two hostnames**, such as `share.example.com` for visitors and `share-admin.example.com` for the owner. Point both at your server. You never need another one for a new site.
-2. **Copy `.env.example` to `.env`** and fill in the owner's address.
-3. **Start it:** `docker compose up -d --build`
+2. **Open `.env`** and fill in the owner's address.
+3. **Start it:** `docker compose up -d`
 4. **Set up your proxy.** Send the visitor hostname to port 8080 and the owner hostname to port 8081. With Caddy:
 
    ```text
@@ -123,7 +130,7 @@ It holds all sites, the owner's password hash and the keys for logins. Keep it p
 **Restore** into a new install, before creating a password:
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 docker compose stop
 docker compose cp ./backup/. admin:/data
 docker run --rm -v static-share_data:/data alpine chown -R 65532:65532 /data
@@ -134,7 +141,14 @@ The `chown` line gives the files back to the app's user, because Docker copies t
 
 Sites deleted and links replaced after the backup will work again, so check the list of sites.
 
-**Update.** Make a backup, get the new version, then run `docker compose up -d --build`. If you keep a `compose.yaml` of your own, give the client the `opens` folder as in the new one; without it, opens are not counted. If your `.env` still has `SHARE_URL`, the app takes that address over the first time. After that it is changed in Settings, and you can remove the line.
+**Update.** Make a backup, then run:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+This gets the latest version. To choose one yourself, set `VERSION` in `.env`, such as `VERSION=0.1.0`. Settings shows which version is running. If you keep a `compose.yaml` of your own, give the client the `opens` folder as in the new one; without it, opens are not counted. If your `.env` still has `SHARE_URL`, the app takes that address over the first time. After that it is changed in Settings, and you can remove the line.
 
 **Forgotten password.** This removes the password and keeps the sites. Then open the owner address straight away and create a new one:
 

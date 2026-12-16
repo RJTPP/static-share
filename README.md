@@ -29,10 +29,15 @@ You can add a password or a question to keep casual visitors out. Use StaticShar
 
 ## Try it locally
 
-StaticShare hasn’t had its first release yet. To try it on one computer, start with a fresh checkout, Docker Engine 26 or newer and Docker Compose.
+You need Docker Engine 26 or newer and Docker Compose. In a new, empty folder, download the two files that StaticShare needs.
 
-1. Copy `.env.example` to `.env` and set `ADMIN_URL=http://127.0.0.1:8081`.
-2. Run `docker compose up -d --build` from the repository root.
+```sh
+curl -fsSLO https://raw.githubusercontent.com/RJTPP/static-share/main/compose.yaml
+curl -fsSL -o .env https://raw.githubusercontent.com/RJTPP/static-share/main/.env.example
+```
+
+1. Open `.env` and set `ADMIN_URL=http://127.0.0.1:8081`.
+2. Run `docker compose up -d`.
 3. Open [the owner’s page](http://127.0.0.1:8081), create a password and enter `http://localhost:8080` as the share address.
 
 **[Publish your first site](./docs/USAGE.md#publish-your-first-site).** Choose **New site**, then **Upload a site**. Try a single HTML file first. For a ZIP, put `index.html` at the top level. Check the preview, publish and open the link in a second browser on the same computer.
@@ -50,6 +55,12 @@ go test ./...
 ```
 
 The owner interface uses plain JavaScript modules and CSS in [internal/admin/app](./internal/admin/app/). The interface text lives in [en.json](./internal/words/en.json), and [en.ai.txt](./internal/words/en.ai.txt) explains the template format to AI assistants. The [design notes](./docs/DESIGN.md) explain how the owner and visitor services work together.
+
+To build the image from your own checkout, copy `.env.example` to `.env`, fill it in and run:
+
+```sh
+docker compose -f compose.yaml -f compose.build.yaml up -d --build
+```
 
 <details>
 <summary>Run without Docker</summary>

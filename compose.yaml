@@ -1,8 +1,7 @@
 name: static-share
 
 x-app: &app
-  build: .
-  image: static-share
+  image: ghcr.io/rjtpp/static-share:${VERSION:-latest}
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]

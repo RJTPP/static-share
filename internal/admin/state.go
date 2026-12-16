@@ -104,12 +104,13 @@ func (h *Handler) lists() (any, error) {
 		TimeZone    string     `json:"timeZone"`
 		Today       string     `json:"today"` // the last day of the opens
 		MaxUploadMB int64      `json:"maxUploadMB"`
-		Free        int64      `json:"free"` // bytes on the disk
+		Version     string     `json:"version"` // of the app
+		Free        int64      `json:"free"`    // bytes on the disk
 		Sites       []siteJSON `json:"sites"`
 		Waiting     []waiting  `json:"waiting"`
 		Groups      []group    `json:"groups"`
 	}{
-		ShareURL: settings.ShareURL, TimeZone: settings.TimeZone, Today: time.Now().In(opens.Zone(settings.TimeZone)).Format(time.DateOnly), MaxUploadMB: h.cfg.MaxUpload >> 20,
+		ShareURL: settings.ShareURL, TimeZone: settings.TimeZone, Today: time.Now().In(opens.Zone(settings.TimeZone)).Format(time.DateOnly), MaxUploadMB: h.cfg.MaxUpload >> 20, Version: h.cfg.Version,
 		Free: h.uploads.free(), Sites: make([]siteJSON, len(sites)), Waiting: []waiting{},
 	}
 	for i, c := range sites {

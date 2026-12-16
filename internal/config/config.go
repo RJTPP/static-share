@@ -20,6 +20,7 @@ type Config struct {
 	Listen    string
 	Proxies   []netip.Prefix // proxies allowed to state the visitor's address
 	MaxUpload int64          // bytes
+	Version   string         // of the program, as the owner sees it
 }
 
 // Client reads the settings the client needs.

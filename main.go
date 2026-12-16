@@ -18,6 +18,9 @@ import (
 	"static-share/internal/web"
 )
 
+// version is filled in when a release is built.
+var version = "dev"
+
 const usage = `Usage: static-share <command>
 
   client        serve sites to visitors
@@ -83,6 +86,7 @@ func runAdmin() error {
 	if err != nil {
 		return err
 	}
+	cfg.Version = version
 	sites, err := store.Open(cfg.DataDir)
 	if err != nil {
 		return err

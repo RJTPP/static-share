@@ -660,7 +660,7 @@ Both apps ship as **one program in one image, with two start commands**, so they
 
 ## 13. Deployment
 
-The setup is in [compose.yaml](../compose.yaml), and [INSTALL.md](./INSTALL.md) explains it.
+The setup is in [compose.yaml](../compose.yaml), and [INSTALL.md](./INSTALL.md) explains it. It uses the image that each release publishes at `ghcr.io/rjtpp/static-share`. [compose.build.yaml](../compose.build.yaml) builds the image from the source instead.
 
 - One Docker volume holds `data/`. The admin mounts all of it. The client mounts only two of its folders: `shares`, read-only, and `opens`, which it can write. This needs Docker Engine 26 or newer.
 - A volume is used instead of a folder on the server, because Docker gives it the right owner by itself.
@@ -680,6 +680,7 @@ The setup is in [compose.yaml](../compose.yaml), and [INSTALL.md](./INSTALL.md) 
 
 | Setting | Used by | Meaning |
 |---|---|---|
+| `VERSION` | `compose.yaml` | The release to run, such as `0.1.0`; default `latest` |
 | `ADMIN_URL` | Admin | Address of the admin |
 | `TRUST_PROXY` | Both | Proxy addresses allowed to state the visitor's address |
 | `MAX_UPLOAD_MB` | Admin | Upload limit, default 95 |
