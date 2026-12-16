@@ -258,6 +258,7 @@ A new page or layout gets a mockup before it is built.
 | `/api/...` | Everything below, as JSON |
 | `/static/...` | The app's own files |
 | `/frame` | The locked-down page for template previews (section 5.6) |
+| `/reach` | Asks the share address whether it answers. It is locked down like `/frame`, and may only do this |
 | `/healthz` | Health check; the client has one too |
 | anything else | The browser app |
 
@@ -267,7 +268,7 @@ A new page or layout gets a mockup before it is built.
 | `POST /setup`, `/login`, `/logout`, `/password` | The owner's password |
 | `GET /state` | Settings, sites, groups, templates, opens and waiting uploads: all that the lists show |
 | `PUT /settings` | Share address, time zone |
-| `POST /sites` | Upload a new site |
+| `POST /uploads` | The file of a new site. Its name, link and gate come when it is published |
 | `PATCH /sites/:id` | Name, readable link, gate, on or off |
 | `POST /sites/:id/new-link`, `DELETE /sites/:id` | New token; delete |
 | `GET`, `POST /sites/:id/files` | List; replace all |
@@ -275,9 +276,9 @@ A new page or layout gets a mockup before it is built.
 | `GET /sites/:id/download` | Its files as a ZIP |
 | `GET`, `POST /sites/:id/icon`, `GET /sites/:id/icons/:sum` | Icon |
 | `GET /sites/:id/qr` | The shapes of the QR code |
-| `POST /uploads/:id/fix`, `/publish`, `DELETE /uploads/:id` | The choices on the Check page |
+| `GET /uploads/:id`, `POST /uploads/:id/fix`, `/publish`, `DELETE /uploads/:id` | Publish a new site, and the choices on the Check page |
 | `POST /drafts`, `PUT` and `DELETE /drafts/:id/files/*`, `POST /drafts/:id/publish` | The editor |
-| `POST /groups`, `PATCH` and `DELETE /groups/:id` | Groups |
+| `POST /groups`, `PATCH` and `DELETE /groups/:id`, `PUT /sites/:id/group` | Groups; put a site in one |
 | `GET`, `POST /templates`, `GET`, `PUT`, `DELETE /templates/:id`, `POST /templates/:id/copy` | Templates |
 
 Every address except `/session`, `/setup` and `/login` needs the login. An error is a short sentence for the owner, ready to show.

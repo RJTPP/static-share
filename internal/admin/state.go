@@ -91,12 +91,17 @@ func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
 		Free        int64      `json:"free"` // bytes on the disk
 		Sites       []siteJSON `json:"sites"`
 		Waiting     []waiting  `json:"waiting"`
+		Groups      []group    `json:"groups"`
 	}{
 		ShareURL: settings.ShareURL, TimeZone: settings.TimeZone, MaxUploadMB: h.cfg.MaxUpload >> 20,
 		Free: h.uploads.free(), Sites: make([]siteJSON, len(sites)), Waiting: []waiting{},
 	}
 	for i, c := range sites {
 		out.Sites[i] = h.siteJSON(c)
+	}
+	if out.Groups, err = h.groups.list(); err != nil { // without groups the list still works
+		slog.Error("could not read the groups", "error", web.Cause(err))
+		out.Groups = []group{}
 	}
 	for _, up := range h.uploads.waiting() {
 		letter, tone := tile(up.Name, up.owner())

@@ -30,6 +30,7 @@ type Handler struct {
 	uploads *uploads
 	owner   *ownerStore
 	icons   *icons
+	groups  *groups
 	logins  *auth.Limiter
 	sizes   sizes
 	mux     *http.ServeMux
@@ -49,7 +50,7 @@ func New(cfg *config.Config, sites *store.Store) (*Handler, error) {
 		return nil, err
 	}
 	h := &Handler{
-		cfg: cfg, sites: sites, uploads: up, owner: &ownerStore{root: sites.Root()}, icons: pictures,
+		cfg: cfg, sites: sites, uploads: up, owner: &ownerStore{root: sites.Root()}, icons: pictures, groups: &groups{root: sites.Root()},
 		logins: auth.NewLimiter(5, 15*time.Minute), mux: http.NewServeMux(),
 	}
 	if err := h.firstSettings(); err != nil {
@@ -84,6 +85,12 @@ func (h *Handler) routes() {
 	on("GET /api/sites/{id}/icons/{sum}", h.iconImage)
 
 	on("POST /api/uploads", h.receiveUpload)
+	on("PUT /api/sites/{id}/group", h.moveSite)
+
+	on("POST /api/groups", h.createGroup)
+	on("PATCH /api/groups/{id}", h.changeGroup)
+	on("DELETE /api/groups/{id}", h.deleteGroup)
+
 	on("GET /api/uploads/{id}", h.showUpload)
 	on("POST /api/uploads/{id}/fix", h.fixUpload)
 	on("POST /api/uploads/{id}/publish", h.publishUpload)

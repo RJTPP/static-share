@@ -3,7 +3,7 @@
 import { t } from "./words.js";
 
 // Everything that the lists show: sites, waiting uploads, settings.
-export const state = { sites: [], waiting: [] };
+export const state = { sites: [], waiting: [], groups: [] };
 
 export const site = (id) => state.sites.find((s) => s.id === id);
 

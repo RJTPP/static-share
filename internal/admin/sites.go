@@ -419,6 +419,9 @@ func (h *Handler) deleteSite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.icons.remove(r.PathValue("id"))
+	if err := h.groups.forget(r.PathValue("id")); err != nil {
+		slog.Error("could not take a site out of its group", "error", web.Cause(err))
+	}
 	reply(w, nil)
 }
 

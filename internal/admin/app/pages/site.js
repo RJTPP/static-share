@@ -11,6 +11,7 @@ import { actions, busy, cancel, closeDialog, closeMenu, dialogs, field, heading,
 import { route } from "../route.js";
 import { gateFields, readGate } from "../gate.js";
 import { relist, who } from "./sites.js";
+import "./groups.js";
 
 // short is the link without https:// and the last slash.
 export const short = (site) => site.link.replace(/^https?:\/\//, "").replace(/\/$/, "");
@@ -109,6 +110,7 @@ actions.siteMenu = (button) => {
     site.live && site.link && item("dialog", "qr", t("menu.qr"), ask("qr")),
     item("visit", "file", t("menu.files"), h`data-to="/sites/${id}/files"`),
     item("dialog", "lock", t("menu.who"), ask("gate")),
+    item("dialog", "folder", t("group.move"), ask("move")),
     item("toggle", site.live ? "hide" : "show", t(site.live ? "menu.turnOff" : "menu.turnOn"), about),
     h`<hr>`,
     item("dialog", "delete", t("menu.delete"), ask("delete"), true),

@@ -376,5 +376,30 @@
     "text": "Your changes will be lost.",
     "stay": "Stay",
     "leave": "Leave"
+  },
+  "group": {
+    "new": "New group",
+    "edit": "Edit group",
+    "create": "Create group",
+    "sites": "Sites",
+    "in": "In {name}",
+    "count": {
+      "one": "{n} site",
+      "other": "{n} sites"
+    },
+    "rest": "Not in a group",
+    "none": "No sites yet",
+    "add": "Add sites",
+    "moreFor": "More for the group {name}",
+    "delete": "Delete group",
+    "taken": "You already have this group.",
+    "created": "“{name}” was created",
+    "saved": "Group saved",
+    "deleted": "“{name}” was deleted. Its sites are still here.",
+    "move": "Move to group",
+    "moveButton": "Move",
+    "noGroup": "No group",
+    "moved": "Moved to “{name}”",
+    "out": "Not in a group now"
   }
 }
