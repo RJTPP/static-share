@@ -29,26 +29,27 @@
   --on-good: #1d5540;
 }
 
+/* Neutral, so that the colour comes from the tiles, the buttons and the picture. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #0d2129;
-    --panel: #17313b;
-    --field: #10272f;
-    --ink: #e3f1f4;
-    --dim: #a3bdc5;
-    --main: #8fd0de;
-    --on-main: #0b2730;
-    --soft: #24444f;
-    --line: #24424d;
-    --edge: #6c8b95;
+    --page: #18191b;
+    --panel: #242629;
+    --field: #1c1e20;
+    --ink: #f1f2f3;
+    --dim: #a9aeb4;
+    --main: #a5dbe6;
+    --on-main: #12282e;
+    --soft: #33373b;
+    --line: #313437;
+    --edge: #757b82;
     --bad: #f59bb0;
-    --frame: #8fb9c4;
-    --warn: #3d3518;
-    --on-warn: #f3e3ab;
-    --miss: #43222d;
-    --on-miss: #f7cfda;
-    --good: #1c4034;
-    --on-good: #c4ead5;
+    --frame: #b9c0c6;
+    --warn: #302d26;
+    --on-warn: #f6e6b4;
+    --miss: #35282c;
+    --on-miss: #f8d3dd;
+    --good: #25322c;
+    --on-good: #c9ead6;
   }
 }
 

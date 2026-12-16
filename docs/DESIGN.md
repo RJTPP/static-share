@@ -221,7 +221,7 @@ Plain HTTP is allowed only when `ADMIN_URL` starts with `http://`, for use on a 
 
 Creating a site takes one form and ends with the link ready. "Open site" is the main button there, so the owner sees the real result before sending it. "Share" opens the phone's own share menu where the browser supports it. "New link" and "Delete" ask for confirmation and say what will stop working.
 
-**Look:** flat and pastel, with white panels on a pale background and one deep teal for buttons. Corners are squircles where the browser can draw them, and ordinary round ones elsewhere. Each site has a tile with its first letter in one of six pastels. The one picture, a display window, is open on the first visit, has its curtains drawn at a gate and its blind down when a link does not work. There is a light and a dark version, and the device decides.
+**Look:** flat and pastel, with white panels on a pale background and one deep teal for buttons. Corners are squircles where the browser can draw them, and ordinary round ones elsewhere. Each site has a tile with its first letter in one of six pastels. The one picture, a display window, is open on the first visit, has its curtains drawn at a gate and its blind down when a link does not work. There is a light and a dark version, and the device decides. The dark one is a neutral charcoal, so the pastels stand out.
 
 On a computer, a site's page has its link and main buttons on the left and its settings on the right. Other pages are one centred column.
 
