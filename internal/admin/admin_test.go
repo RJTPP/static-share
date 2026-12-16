@@ -199,7 +199,7 @@ func TestSetup(t *testing.T) {
 	b.says(b.ask("POST", "setup", `{"password":"7 chars"}`), 422, "at least 8")
 	b.says(b.ask("POST", "setup", `{"password":"`+strings.Repeat("x", 201)+`"}`), 422, "at most 200")
 	b.says(b.ask("POST", "setup", `{"password":"8 chars!"}`), 200)
-	b.says(b.get("/api/session"), 200, `"in"`)
+	b.says(b.get("/api/session"), 200, `"in"`, `"lists":{"shareUrl"`)
 
 	c := b.cookie
 	if c.Name != "__Host-owner" || !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteStrictMode || c.Path != "/" || c.Domain != "" {
@@ -207,7 +207,9 @@ func TestSetup(t *testing.T) {
 	}
 	b.cookie = nil
 	b.says(b.ask("POST", "setup", `{"password":"another password"}`), 409, "already exists")
-	b.says(b.get("/api/session"), 200, `"login"`)
+	if w := b.get("/api/session"); w.Body.String() != `{"state":"login"}`+"\n" {
+		t.Errorf("a stranger gets %s", w.Body)
+	}
 	b.says(b.ask("POST", "login", `{"password":"another password"}`), 422, "Wrong password")
 	b.says(b.ask("POST", "login", `{"password":"8 chars!"}`), 200)
 }

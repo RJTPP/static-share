@@ -102,6 +102,11 @@ func TestFramePage(t *testing.T) {
 		strings.Contains(policy, "connect-src") || strings.Contains(policy, "http") || !strings.Contains(policy, "frame-ancestors 'self'") {
 		t.Errorf("policy = %q", policy)
 	}
+	for version, want := range map[string]string{assetVersion: keep, "older": "no-store", "": "no-store"} {
+		if got := newBrowser(t).get("/frame?v=" + version).Header().Get("Cache-Control"); got != want {
+			t.Errorf("version %q: %q", version, got)
+		}
+	}
 }
 
 // TestMadeIsSavedFirst checks that a site from a template does not go live without its answers.

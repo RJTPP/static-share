@@ -72,17 +72,24 @@ func (h *Handler) link(c *store.Site) string {
 	return u.String() + "/s/" + c.Token + "/"
 }
 
-// state sends all that the lists show.
 func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
-	sites, err := h.sites.List()
+	lists, err := h.lists()
 	if err != nil {
 		h.failed(w, r, err)
 		return
 	}
+	reply(w, lists)
+}
+
+// lists is all that the lists show.
+func (h *Handler) lists() (any, error) {
+	sites, err := h.sites.List()
+	if err != nil {
+		return nil, err
+	}
 	settings, err := h.sites.Settings()
 	if err != nil {
-		h.failed(w, r, err)
-		return
+		return nil, err
 	}
 	type waiting struct {
 		ID       string `json:"id"`
@@ -116,7 +123,7 @@ func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
 		letter, tone := tile(up.Name, up.owner())
 		out.Waiting = append(out.Waiting, waiting{up.ID, up.SiteID, up.Name, letter, tone, len(up.Report.Problems) + up.Report.More})
 	}
-	reply(w, out)
+	return out, nil
 }
 
 // listFiles sends the names and sizes of a site's files.

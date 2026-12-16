@@ -17,7 +17,7 @@ import { gateFields, readGate } from "../gate.js";
 import { area, current, forget, prepare } from "../upload.js";
 import { aliasField, copyText, filesLive, linkBox } from "./site.js";
 import { who } from "./sites.js";
-import { code } from "./qr.js";
+import { code, shapesOf } from "./qr.js";
 
 let queued = false; // "Create site" was pressed before the upload was done
 
@@ -180,7 +180,7 @@ actions.discard = (button) => busy(button, async () => {
 export async function livePage(id) {
   const site = find(id);
   if (!site) return undefined;
-  const codes = await call("GET", `sites/${id}/qr`);
+  const codes = await shapesOf(id);
   return shell(h`<div class="live-p"><div class="stack l center">${stage(preview(site.preview, site.name), { party: true, opening: true, mood: "happy" })}${heading(t("live.title", { name: site.name }))}</div>
 <section class="panel pad stack l"><div class="qr-sm">${code(site, codes.marked, site.icon.found ? "site" : "app")}</div>${linkBox(site, true)}</section>
 <ul class="panel rows clip"><li><button class="line one" data-do="dialog" data-name="gate" data-id="${id}">${icon("lock")}<span>${t("gate.title")}</span><em>${who(site)}</em>${icon("next")}</button></li>

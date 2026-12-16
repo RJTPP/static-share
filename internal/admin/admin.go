@@ -169,7 +169,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reachPage(w)
 		return
 	case r.URL.Path == "/frame":
-		framePage(w)
+		framePage(w, r)
 		return
 	case !strings.HasPrefix(r.URL.Path, "/api/"):
 		shell(w, r)
@@ -229,20 +229,27 @@ func (h *Handler) setLogin(w http.ResponseWriter, o *owner) {
 	})
 }
 
-// session tells the browser app where to start.
+// session tells the browser app where to start. With a login it also sends the lists, because the
+// app would ask for them next.
 func (h *Handler) session(w http.ResponseWriter, r *http.Request) {
 	o, err := h.owner.get()
 	if err != nil {
 		h.failed(w, r, err)
 		return
 	}
-	state := "in"
-	if o == nil {
-		state = "setup"
-	} else if !h.loggedIn(r, o) {
-		state = "login"
+	switch {
+	case o == nil:
+		reply(w, map[string]any{"state": "setup"})
+	case !h.loggedIn(r, o):
+		reply(w, map[string]any{"state": "login"})
+	default:
+		lists, err := h.lists()
+		if err != nil {
+			h.failed(w, r, err)
+			return
+		}
+		reply(w, map[string]any{"state": "in", "lists": lists})
 	}
-	reply(w, map[string]string{"state": state})
 }
 
 func (h *Handler) setup(w http.ResponseWriter, r *http.Request) {

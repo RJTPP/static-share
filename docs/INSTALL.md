@@ -31,12 +31,15 @@ Use this only for a test on one computer.
 
    ```text
    share.example.com {
+     encode zstd gzip
      reverse_proxy 127.0.0.1:8080
    }
    share-admin.example.com {
      reverse_proxy 127.0.0.1:8081
    }
    ```
+
+   `encode` sends the text files of your sites packed, so they open faster. The app does this by itself for the owner's pages.
 
 5. **Open the owner address straight away** and create the password. Until then, anyone who finds that address could create it first. The app then asks for the visitors' address and checks that it answers. You can change it later in Settings.
 6. **Upload a test site** and open it on a phone.

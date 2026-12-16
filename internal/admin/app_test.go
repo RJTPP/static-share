@@ -1,8 +1,12 @@
 package admin
 
 import (
+	"compress/gzip"
+	"io"
 	"io/fs"
+	"net/http/httptest"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -39,6 +43,67 @@ func TestHeadersAndStatic(t *testing.T) {
 	}
 	if w := b.get("/healthz"); w.Code != 200 {
 		t.Errorf("health: %d", w.Code)
+	}
+}
+
+// TestFirstLoad checks what makes the first load quick: the page names every module, and browsers
+// get the app's texts packed.
+func TestFirstLoad(t *testing.T) {
+	b := newBrowser(t)
+	page := b.get("/").Body.String()
+	if strings.Contains(page, "{{") {
+		t.Error("the page has an unfilled place")
+	}
+	ask := func(path, accept string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", path, nil)
+		r.Header.Set("Accept-Encoding", accept)
+		w := httptest.NewRecorder()
+		b.h.ServeHTTP(w, r)
+		return w
+	}
+	base := "/static/" + assetVersion + "/"
+	names := []string{"theme.js", "app.css", "template-help.txt", "texts.js"}
+	for name := range source(t) {
+		name = strings.TrimPrefix(name, "app/")
+		if name != "theme.js" {
+			names = append(names, name)
+			if !strings.Contains(page, `<link rel="modulepreload" href="`+base+name+`">`) {
+				t.Errorf("the page does not name %s", name)
+			}
+		}
+	}
+	for _, name := range names {
+		plain, packed := ask(base+name, "br, gzip;q=0"), ask(base+name, "br, gzip")
+		if plain.Code != 200 || plain.Header().Get("Content-Encoding") != "" || packed.Header().Get("Content-Encoding") != "gzip" {
+			t.Errorf("%s: %d, %v, %v", name, plain.Code, plain.Header(), packed.Header())
+			continue
+		}
+		z, err := gzip.NewReader(packed.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := io.ReadAll(z); err != nil || string(got) != plain.Body.String() {
+			t.Errorf("%s is not the same when it is packed: %v", name, err)
+		}
+		if plain.Header().Get("Vary") != "Accept-Encoding" || plain.Header().Get("Content-Type") != packed.Header().Get("Content-Type") {
+			t.Errorf("%s: %v", name, plain.Header())
+		}
+	}
+	if w := ask(base+"texts.js", ""); w.Body.String() != "export default "+string(words.File()) {
+		t.Error("the words are not a module")
+	}
+}
+
+// TestModulesAreUsed finds modules that nothing imports. The page would load them for nothing.
+func TestModulesAreUsed(t *testing.T) {
+	var all strings.Builder
+	for _, text := range source(t) {
+		all.WriteString(text)
+	}
+	for _, name := range moduleNames() {
+		if name != "main.js" && !strings.Contains(all.String(), "/"+path.Base(name)+`"`) {
+			t.Errorf("nothing imports %s", name)
+		}
 	}
 }
 

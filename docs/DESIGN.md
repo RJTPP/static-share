@@ -249,22 +249,20 @@ Small questions are dialogs on the page they belong to. Deleting a site and maki
 
 **Sizes do not jump.** A panel keeps its size when its numbers change.
 
-A new page or layout gets a mockup before it is built.
-
 ### 5.3 Addresses on the admin
 
 | Path | What it is |
 |---|---|
 | `/api/...` | Everything below, as JSON |
-| `/static/...` | The app's own files |
-| `/frame` | The locked-down page for template previews (section 5.6) |
+| `/static/<version>/...` | The app's own files. Browsers keep them until the version changes |
+| `/frame` | The locked-down page for template previews (section 5.6). Browsers keep it until the version changes |
 | `/reach` | Asks the share address whether it answers. It is locked down like `/frame`, and may only do this |
 | `/healthz` | Health check; the client has one too |
 | anything else | The browser app |
 
 | Method and path under `/api` | Action |
 |---|---|
-| `GET /session` | Whether to show the first visit, the login or the app |
+| `GET /session` | Whether to show the first visit, the login or the app. With a login it also sends what `/state` does |
 | `POST /setup`, `/login`, `/logout`, `/password` | The owner's password |
 | `GET /state` | Settings, sites, groups, templates, opens and waiting uploads: all that the lists show |
 | `PUT /settings` | Share address, time zone |
@@ -285,6 +283,8 @@ A new page or layout gets a mockup before it is built.
 | `GET /templates/:id/download`, `GET /templates/:id/pictures/*` | A template as a ZIP; its example pictures |
 
 Every address except `/session`, `/setup` and `/login` needs the login. An error is a short sentence for the owner, ready to show.
+
+**The first load is quick on a slow line.** The page names every module, so the browser asks for all of them at once. Scripts, styles and words are sent packed with gzip. The lists come with the answer to `/session`. Answers under `/api` are not packed.
 
 ### 5.4 Site icons
 
@@ -735,5 +735,6 @@ Steps 1 to 6 are built: opening sites, managing them, the gate, the release file
 13. **The owner's own templates.**
 14. **Home and opens.**
 15. **Testing.** Section 15 from start to end, on a fresh image and on the data of an older version.
+16. **A quick first load.** Section 5.3.
 
 **Still to do with real devices:** an iPhone, Firefox, the built-in browsers of chat apps, and Cloudflare Access on both sides. If an iPhone or a chat app fails the root-link test, the design still holds: the fix covers HTML and CSS. The warning for links in JavaScript would then need stronger wording, because nothing else would catch them.

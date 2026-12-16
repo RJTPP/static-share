@@ -1,6 +1,7 @@
-// Every word that the app shows comes from words.json. The server uses the same file.
+// Every word that the app shows comes from one file, which the server also uses. It sends it as the
+// module texts.js.
 
-const sections = await (await fetch(new URL("words.json", import.meta.url))).json();
+import sections from "./texts.js";
 
 // t("site.wentOff", { name }) fills in {name}. The value of n chooses between one and many.
 export function t(key, values = {}) {

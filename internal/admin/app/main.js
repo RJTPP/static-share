@@ -92,10 +92,12 @@ async function draw({ stay = false } = {}) {
 }
 
 route.draw = draw;
-route.enter = async (state) => {
-  session = state;
+// After a login the lists still have to be asked for. On the first load they come with the session.
+route.enter = async (where, lists) => {
+  session = where;
   if (session === "in") {
-    await refresh();
+    if (lists) Object.assign(state, lists);
+    else await refresh();
     if (await start.ownZone()) await refresh();
   }
   await draw();
@@ -185,7 +187,8 @@ addEventListener("offline", () => toast(t("error.offline")));
 
 async function begin() {
   try {
-    await route.enter((await call("GET", "session")).state);
+    const found = await call("GET", "session");
+    await route.enter(found.state, found.lists);
   } catch (problem) {
     if (problem.status === undefined) console.error(problem);
     fill($("#root"), bare(h`<div class="txt">${heading(t("error.title"))}<p class="dim">${problem.message}</p></div><button class="btn" data-do="again">${t("app.retry")}</button>`));

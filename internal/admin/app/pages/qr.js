@@ -10,8 +10,18 @@ import { short } from "./site.js";
 
 // The app's own icon, for the middle of a code. It is loaded as text, because a picture that is
 // drawn on a canvas may not load others.
-const own = await (await fetch(new URL("../icons/icon.svg", import.meta.url))).text();
-const ownIcon = `data:image/svg+xml,${encodeURIComponent(own)}`;
+let ownIcon = "";
+async function loadIcon() {
+  if (ownIcon) return;
+  const response = await fetch(new URL("../icons/icon.svg", import.meta.url));
+  if (response.ok) ownIcon = `data:image/svg+xml,${encodeURIComponent(await response.text())}`;
+}
+
+// shapesOf asks for the codes of a site, and for what else drawing them needs.
+export async function shapesOf(id) {
+  const [shapes] = await Promise.all([call("GET", `sites/${id}/qr`), loadIcon()]);
+  return shapes;
+}
 
 const hasIcon = (site) => Boolean(site.icon.choice === "own" ? site.icon.own : site.icon.choice === "site" && site.icon.found);
 
@@ -28,7 +38,7 @@ dialogs.qr = (id) => {
   const site = find(id);
   codes = null;
   middle = hasIcon(site) ? "site" : "app";
-  call("GET", `sites/${id}/qr`).then((answer) => {
+  shapesOf(id).then((answer) => {
     codes = answer;
     show(site);
   }, () => {});

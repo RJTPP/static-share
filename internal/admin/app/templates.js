@@ -8,6 +8,7 @@ import { t } from "./words.js";
 import { toast } from "./ui.js";
 
 const here = (name) => new URL(name, import.meta.url).href;
+const version = import.meta.url.split("/").at(-2); // of the app: /static/<version>/templates.js
 
 export let shared = {};
 export let templates = [];
@@ -130,7 +131,7 @@ new MutationObserver(() => {
     frame.setAttribute("sandbox", "allow-scripts");
     frame.title = "live" in place.dataset ? t("edit.preview") : "";
     if (!frame.title) frame.tabIndex = -1;
-    frame.src = "/frame";
+    frame.src = `/frame?v=${version}`;
     let loaded = false;
     frame.addEventListener("load", () => { // a script in a template went to another page: tell it nothing more
       if (loaded) shown.delete(place.dataset.canvas);

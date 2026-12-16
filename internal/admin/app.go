@@ -2,17 +2,24 @@ package admin
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
 	"io/fs"
 	"net/http"
 	"path"
+	"slices"
+	"strconv"
 	"strings"
+	"sync"
 
 	"static-share/internal/templates"
 	"static-share/internal/words"
 )
+
+// keep is for what never changes under its address.
+const keep = "public, max-age=31536000, immutable"
 
 // The browser app: one page, its modules, its styles and its icons.
 //
@@ -32,16 +39,39 @@ var assetVersion = func() string {
 	})
 	h.Write(words.File())
 	h.Write(words.ForAI)
+	h.Write([]byte(framePolicy + frameHTML))
 	return hex.EncodeToString(h.Sum(nil))[:12]
 }()
 
+// wordsModule is the words file as a module, so it loads together with the others.
+const wordsModule = "texts.js"
+
+// shellPage names every module, so the browser asks for all of them at once. Without that it finds
+// them one after the other, each time it has read the one before.
 var shellPage = func() []byte {
 	b, err := assets.ReadFile("app/index.html")
 	if err != nil {
 		panic(err)
 	}
+	var modules strings.Builder
+	for _, name := range append(moduleNames(), wordsModule) {
+		modules.WriteString(`<link rel="modulepreload" href="{{static}}/` + name + "\">\n")
+	}
+	b = bytes.Replace(b, []byte("{{modules}}\n"), []byte(modules.String()), 1)
 	return bytes.ReplaceAll(b, []byte("{{static}}"), []byte("/static/"+assetVersion))
 }()
+
+// moduleNames lists the modules. theme.js is not one of them: it runs before the page is drawn.
+func moduleNames() []string {
+	var names []string
+	fs.WalkDir(assets, "app", func(name string, _ fs.DirEntry, err error) error {
+		if err == nil && path.Ext(name) == ".js" && name != "app/theme.js" {
+			names = append(names, strings.TrimPrefix(name, "app/"))
+		}
+		return err
+	})
+	return names
+}
 
 // shell is the page at every address that is not something else. The app in it reads the address.
 func shell(w http.ResponseWriter, r *http.Request) {
@@ -58,16 +88,10 @@ func shell(w http.ResponseWriter, r *http.Request) {
 func static(w http.ResponseWriter, r *http.Request) {
 	version, name, _ := strings.Cut(strings.TrimPrefix(path.Clean(r.URL.Path), "/static/"), "/")
 	if version == assetVersion {
-		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		w.Header().Set("Cache-Control", keep)
 	}
-	if name == "words.json" {
-		w.Header().Set("Content-Type", "application/json")
-		w.Write(words.File())
-		return
-	}
-	if name == "template-help.txt" {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		w.Write(words.ForAI)
+	if file, ok := texts()[name]; ok {
+		file.serve(w, r)
 		return
 	}
 	if sample, ok := strings.CutPrefix(name, "samples/"); ok {
@@ -83,6 +107,67 @@ func static(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/manifest+json")
 	}
 	http.ServeFileFS(w, r, assets, "app/"+name)
+}
+
+// text is one of the app's files that gets much smaller when it is packed.
+type text struct {
+	kind          string
+	plain, packed []byte
+}
+
+// texts holds them by name. They are packed once, when the first one is asked for.
+var texts = sync.OnceValue(func() map[string]text {
+	const script = "text/javascript; charset=utf-8"
+	all := map[string]text{
+		wordsModule:         pack(script, slices.Concat([]byte("export default "), words.File())),
+		"template-help.txt": pack("text/plain; charset=utf-8", words.ForAI),
+	}
+	for _, name := range append(moduleNames(), "theme.js", "app.css") {
+		b, err := assets.ReadFile("app/" + name)
+		if err != nil {
+			panic(err)
+		}
+		kind := script
+		if name == "app.css" {
+			kind = "text/css; charset=utf-8"
+		}
+		all[name] = pack(kind, b)
+	}
+	return all
+})
+
+func pack(kind string, plain []byte) text {
+	var b bytes.Buffer
+	z, _ := gzip.NewWriterLevel(&b, gzip.BestCompression)
+	z.Write(plain)
+	z.Close()
+	return text{kind, plain, b.Bytes()}
+}
+
+func (f text) serve(w http.ResponseWriter, r *http.Request) {
+	head := w.Header()
+	head.Set("Content-Type", f.kind)
+	head.Set("Vary", "Accept-Encoding")
+	body := f.plain
+	if takesGzip(r) {
+		head.Set("Content-Encoding", "gzip")
+		body = f.packed
+	}
+	head.Set("Content-Length", strconv.Itoa(len(body)))
+	w.Write(body)
+}
+
+// takesGzip reads "gzip, br;q=0.5". A quality of 0 means no.
+func takesGzip(r *http.Request) bool {
+	for one := range strings.SplitSeq(r.Header.Get("Accept-Encoding"), ",") {
+		name, quality, _ := strings.Cut(strings.TrimSpace(one), ";")
+		if strings.TrimSpace(name) != "gzip" {
+			continue
+		}
+		q, err := strconv.ParseFloat(strings.TrimPrefix(strings.TrimSpace(quality), "q="), 64)
+		return err != nil || q > 0
+	}
+	return false
 }
 
 // reachPage tests whether an address answers, from the owner's browser. The owner's pages may not
@@ -110,13 +195,22 @@ parent.postMessage({ reach: "ready" }, "*");
 
 // framePage shows a template with the owner's answers while they type. A template can hold any
 // script, and answers can be anything, so this page is locked down: it belongs to no origin, has no
-// cookies, can load nothing, and knows only what the app sends it.
-func framePage(w http.ResponseWriter) {
+// cookies, can load nothing, and knows only what the app sends it. Each preview is one such page, so
+// the browser keeps it: the app asks for the version that it has itself.
+func framePage(w http.ResponseWriter, r *http.Request) {
 	head := w.Header()
-	head.Set("Content-Security-Policy", "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "+
-		"img-src data: blob:; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
+	head.Set("Content-Security-Policy", framePolicy)
 	head.Set("Content-Type", "text/html; charset=utf-8")
-	w.Write([]byte(`<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1">
+	if r.URL.Query().Get("v") == assetVersion {
+		head.Set("Cache-Control", keep)
+	}
+	w.Write([]byte(frameHTML))
+}
+
+const framePolicy = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
+	"img-src data: blob:; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+
+const frameHTML = `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Preview</title><style id="css"></style>
 <style>html { scrollbar-width: none } .still * { animation-duration: 0s !important; animation-delay: 0s !important }</style></head><body><script>
 {
@@ -154,5 +248,4 @@ func framePage(w http.ResponseWriter) {
   });
   parent.postMessage({ frame: "ready" }, "*");
 }
-</script></body></html>`))
-}
+</script></body></html>`
