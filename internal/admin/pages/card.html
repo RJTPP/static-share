@@ -3,8 +3,8 @@
 <h1>{{.Card.Name}}</h1>
 {{template "error" .}}
 {{if .MoveAlias}}<form class="notice" method="post" action="{{$action}}settings">
-<p>Move <strong>{{.MoveAlias}}</strong> to this card? “{{.MoveFrom}}” keeps its permanent link, but loses the readable one.</p>
-<input type="hidden" name="change" value="alias"><input type="hidden" name="alias" value="{{.MoveAlias}}"><input type="hidden" name="move" value="yes">
+<p>Move <strong>{{.MoveAlias}}</strong> to this card? “{{.MoveFrom.Name}}” keeps its permanent link, but loses the readable one.</p>
+<input type="hidden" name="change" value="alias"><input type="hidden" name="alias" value="{{.MoveAlias}}"><input type="hidden" name="move-from" value="{{.MoveFrom.ID}}">
 <button>Move it here</button></form>{{end}}
 
 <section>

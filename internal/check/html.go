@@ -54,12 +54,12 @@ func (f *file) tag(at int, name string, text []byte) {
 		return ""
 	}
 	if name == "link" {
-		rel := strings.ToLower(value("rel"))
-		if strings.Contains(rel, "canonical") || strings.Contains(rel, "alternate") || strings.Contains(rel, "preconnect") {
-			return
-		}
 		if target, ok := f.target(strings.TrimSpace(value("href"))); ok && value("integrity") != "" {
 			f.protected[target] = true
+		}
+		rel := strings.ToLower(value("rel"))
+		if !strings.Contains(rel, "stylesheet") && (strings.Contains(rel, "canonical") || strings.Contains(rel, "alternate") || strings.Contains(rel, "preconnect")) {
+			return
 		}
 	}
 	for _, a := range attributes {

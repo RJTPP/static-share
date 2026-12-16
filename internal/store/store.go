@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path"
 	"slices"
@@ -18,6 +19,9 @@ import (
 
 // ErrBadAlias means the alias has the wrong form.
 var ErrBadAlias = errors.New("store: an alias is 3 to 40 lowercase letters, digits and hyphens")
+
+// ErrChanged means the card's files are not the expected ones any more.
+var ErrChanged = errors.New("store: the card has newer files")
 
 // AliasTakenError means another card has the alias.
 type AliasTakenError struct{ Card *Card }
@@ -91,20 +95,31 @@ func (s *Store) Create(name string, gate *Gate, dir string) (*Card, error) {
 	if err := s.moveFiles(c, dir); err != nil {
 		return nil, err
 	}
-	if err := s.writeFile(s.path("links", token), []byte(c.ID)); err != nil {
+	err = s.writeFile(s.path("links", token), []byte(c.ID))
+	if err == nil {
+		err = s.write(c) // the card exists from here on
+	}
+	if err != nil {
+		s.giveBack(c, dir)
+		s.remove("links", token)
+		s.remove("cards", c.ID)
 		return nil, err
 	}
-	return c, s.write(c) // the card exists from here on
+	return c, nil
 }
 
-// Replace swaps the card's files for those in dir, a path inside Root. The link stays.
-func (s *Store) Replace(id, dir string) (*Card, error) {
+// Replace swaps the card's files for those in dir, a path inside Root. The link stays. With a
+// version, it returns ErrChanged when the card's files are not that version any more.
+func (s *Store) Replace(id, dir, version string) (*Card, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	c, err := s.Get(id)
 	if err != nil {
 		return nil, err
+	}
+	if version != "" && c.Version != version {
+		return nil, ErrChanged
 	}
 	old := c.Version
 	c.UpdatedAt = time.Now().UTC().Truncate(time.Second)
@@ -113,6 +128,7 @@ func (s *Store) Replace(id, dir string) (*Card, error) {
 		return nil, err
 	}
 	if err := s.write(c); err != nil {
+		s.giveBack(c, dir)
 		return nil, err
 	}
 	s.remove("cards", id, "files", old)
@@ -135,8 +151,8 @@ func (s *Store) SetGate(id string, gate *Gate) error {
 }
 
 // SetAlias gives the card an alias, or removes it when alias is empty. If another card has the
-// alias it returns an AliasTakenError, unless move is set.
-func (s *Store) SetAlias(id, alias string, move bool) error {
+// alias it returns an AliasTakenError, unless moveFrom is that card's id.
+func (s *Store) SetAlias(id, alias, moveFrom string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -156,7 +172,7 @@ func (s *Store) SetAlias(id, alias string, move bool) error {
 		}
 		owner, err := s.ByAlias(alias)
 		switch {
-		case err == nil && !move:
+		case err == nil && owner.ID != moveFrom:
 			return &AliasTakenError{owner}
 		case err == nil:
 			owner.Alias = ""
@@ -261,6 +277,13 @@ func (s *Store) moveFiles(c *Card, dir string) error {
 	return s.root.Rename(dir, path.Join(files, c.Version))
 }
 
+// giveBack returns the files after a change that did not finish, so it can be tried again.
+func (s *Store) giveBack(c *Card, dir string) {
+	if err := s.root.Rename(s.path("cards", c.ID, "files", c.Version), dir); err != nil {
+		slog.Error("could not return files to the upload", "card", c.ID, "error", err)
+	}
+}
+
 // remove deletes something that no card uses any more. A failure is harmless: the next sweep
 // tries again.
 func (s *Store) remove(parts ...string) { _ = s.root.RemoveAll(s.path(parts...)) }
@@ -294,7 +317,15 @@ func (s *Store) sweep() error {
 				s.remove("cards", id, "files", v)
 			}
 		}
-		_ = s.root.Remove(s.path("cards", id, "card.json"+tempSuffix))
+		names, err := s.names("cards", id)
+		if err != nil {
+			return err
+		}
+		for _, name := range names {
+			if strings.HasPrefix(name, tempPrefix) {
+				s.remove("cards", id, name)
+			}
+		}
 	}
 	return errors.Join(s.syncIndex("links", links), s.syncIndex("aliases", aliases))
 }
@@ -331,21 +362,26 @@ func (s *Store) names(parts ...string) ([]string, error) {
 	return names, err
 }
 
-const tempSuffix = ".tmp"
+// tempPrefix starts the name of a half-written file. A card never holds a file with such a name,
+// because hidden files are left out of uploads.
+const tempPrefix = ".tmp-"
 
 // WriteFile replaces a file in one step, so a reader sees the old or the new content, never part
-// of it. Callers must not write the same file at the same time.
+// of it.
 func WriteFile(root *os.Root, name string, data []byte) error {
-	temp := name + tempSuffix
-	f, err := root.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
+	temp := path.Join(path.Dir(name), tempPrefix+randomHex(8))
+	f, err := root.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return err
 	}
 	_, err = f.Write(data)
-	if err = errors.Join(err, f.Sync(), f.Close()); err != nil {
-		return err
+	if err = errors.Join(err, f.Sync(), f.Close()); err == nil {
+		err = root.Rename(temp, name)
 	}
-	return root.Rename(temp, name)
+	if err != nil {
+		_ = root.Remove(temp)
+	}
+	return err
 }
 
 // tokenAlphabet leaves out look-alikes: 0 O 1 l I.

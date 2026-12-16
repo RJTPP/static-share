@@ -118,7 +118,7 @@ func TestIntegrity(t *testing.T) {
 	const sheet = `p{background:url(/a.png)}`
 	root := site(t, map[string]string{
 		"a.png": "", "safe.css": sheet, "locked.css": sheet,
-		"index.html": `<link rel=stylesheet href="/safe.css"><link rel=stylesheet href="/locked.css" integrity="sha384-x">`,
+		"index.html": `<link rel=stylesheet href="/safe.css"><link rel="alternate stylesheet" href="/locked.css" integrity="sha384-x">`,
 	})
 	fix(t, root)
 	if read(t, root, "locked.css") != sheet {
@@ -130,6 +130,23 @@ func TestIntegrity(t *testing.T) {
 	r, err := Run(root)
 	if err != nil || len(r.Problems) != 1 || r.Problems[0].File != "locked.css" || r.Fixable() != 0 {
 		t.Errorf("report = %+v, %v", r, err)
+	}
+}
+
+// TestUnreadPage has a page that is too large to read. It could protect any stylesheet.
+func TestUnreadPage(t *testing.T) {
+	defer func(old int64) { maxFile = old }(maxFile)
+	maxFile = 100
+	const sheet = `p{background:url(/a.png)}`
+	root := site(t, map[string]string{
+		"a.png": "", "x.css": sheet, "index.html": `<img src="/a.png">`, "big.html": strings.Repeat("x", 101),
+	})
+	fix(t, root)
+	if read(t, root, "x.css") != sheet {
+		t.Error("the stylesheet was changed")
+	}
+	if read(t, root, "index.html") != `<img src="a.png">` {
+		t.Error("the page was not fixed")
 	}
 }
 

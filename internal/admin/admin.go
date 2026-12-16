@@ -215,14 +215,15 @@ func (h *Handler) settingsPage(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) {
 	form := h.form(w, r)
-	if _, ok := h.checkPassword(w, r, "settings", view{}, form.Get("current")); !ok {
+	old, ok := h.checkPassword(w, r, "settings", view{}, form.Get("current"))
+	if !ok {
 		return
 	}
 	if err := checkNewPassword(form.Get("password"), form.Get("again")); err != nil {
 		h.render(w, http.StatusUnprocessableEntity, "settings", view{"Error": err.Error()})
 		return
 	}
-	o, err := h.owner.change(form.Get("password"))
+	o, err := h.owner.change(old, form.Get("password"))
 	if err != nil {
 		h.failed(w, r, err)
 		return

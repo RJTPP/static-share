@@ -89,7 +89,7 @@ var notices = map[string]string{
 	"deleted":  "The card was deleted.",
 	"checked":  "No problems found.",
 	"canceled": "Cancelled. Nothing was changed.",
-	"no-alias": "The card is live, but its readable link was taken in the meantime. Choose another one below.",
+	"no-alias": "The card is live, but its readable link could not be used. Choose another one below.",
 }
 
 // notice picks the message for the result of the last action.

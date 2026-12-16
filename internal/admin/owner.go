@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"bytes"
+	"cmp"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
@@ -19,7 +21,10 @@ const (
 	maxPassword = 200
 )
 
-var errOwnerExists = errors.New("admin: a password already exists")
+var (
+	errOwnerExists  = errors.New("admin: a password already exists")
+	errOwnerChanged = userError("Your password was just changed somewhere else. Log in again with the new one.")
+)
 
 // owner is the one account. It is missing until the first visit. Deleting its file starts over.
 type owner struct {
@@ -65,14 +70,18 @@ func (o *ownerStore) create(password string) (*owner, error) {
 	return o.write(hash)
 }
 
-// change sets a new password and ends all logins.
-func (o *ownerStore) change(password string) (*owner, error) {
+// change sets a new password and ends all logins. old is the account as it was when the current
+// password was checked.
+func (o *ownerStore) change(old *owner, password string) (*owner, error) {
 	hash, err := auth.Hash(password)
 	if err != nil {
 		return nil, err
 	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	if w, err := o.get(); err != nil || w == nil || !bytes.Equal(w.SessionKey, old.SessionKey) {
+		return nil, cmp.Or[error](err, errOwnerChanged)
+	}
 	return o.write(hash)
 }
 

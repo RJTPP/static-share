@@ -157,7 +157,7 @@ func TestHeaders(t *testing.T) {
 	if w := s.do("GET", base+"/style.css", "If-None-Match", tag); w.Code != 304 {
 		t.Errorf("unchanged file: status = %d", w.Code)
 	}
-	if _, err := s.store.Replace(card.ID, s.stage(example)); err != nil {
+	if _, err := s.store.Replace(card.ID, s.stage(example), ""); err != nil {
 		t.Fatal(err)
 	}
 	if w := s.do("GET", base+"/style.css", "If-None-Match", tag); w.Code != 200 {
@@ -214,7 +214,7 @@ func TestRootLinks(t *testing.T) {
 func TestAliasForwards(t *testing.T) {
 	s := newSite(t)
 	card := s.card(example)
-	if err := s.store.SetAlias(card.ID, "my-card", false); err != nil {
+	if err := s.store.SetAlias(card.ID, "my-card", ""); err != nil {
 		t.Fatal(err)
 	}
 	for path, want := range map[string]string{
@@ -231,7 +231,7 @@ func TestAliasForwards(t *testing.T) {
 func TestUnavailable(t *testing.T) {
 	s := newSite(t)
 	card := s.card(example)
-	if err := s.store.SetAlias(card.ID, "my-card", false); err != nil {
+	if err := s.store.SetAlias(card.ID, "my-card", ""); err != nil {
 		t.Fatal(err)
 	}
 	old := card.Token

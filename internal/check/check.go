@@ -63,7 +63,7 @@ type Change struct {
 }
 
 // maxFile is the largest file that is read. Real pages and scripts are far smaller.
-const maxFile = 16 << 20
+var maxFile int64 = 16 << 20
 
 // Run checks all files in the card.
 func Run(root *os.Root) (*Report, error) {
@@ -79,7 +79,7 @@ func Run(root *os.Root) (*Report, error) {
 }
 
 // Fix changes links that start with / into relative ones, where their file is in the card.
-// Nothing else in the files changes.
+// Nothing else in the files changes. It can stop halfway, so give it a copy of the files.
 func Fix(root *os.Root, write func(name string, data []byte) error) ([]Change, error) {
 	s, err := newScan(root)
 	if err != nil {
@@ -124,6 +124,7 @@ type scan struct {
 	folders   map[string]bool
 	names     []string
 	protected map[string]bool // stylesheets with an integrity value, which a change would break
+	unsure    bool            // a page was not read, so any stylesheet could be protected
 	problems  []Problem
 }
 
@@ -159,6 +160,7 @@ func (s *scan) each(visit func(file string, text []byte, links []link) error) er
 			return err
 		}
 		if info.Size() > maxFile {
+			s.unsure = s.unsure || rank(name) == 0
 			continue
 		}
 		text, err := s.root.ReadFile(name)
@@ -170,7 +172,7 @@ func (s *scan) each(visit func(file string, text []byte, links []link) error) er
 		case 0:
 			f.html()
 		case 1:
-			f.css(0, text, "", !s.protected[name])
+			f.css(0, text, "", !s.protected[name] && !s.unsure)
 		case 2:
 			f.script(0, text)
 		}

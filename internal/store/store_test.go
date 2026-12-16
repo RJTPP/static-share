@@ -70,7 +70,7 @@ func wantMissing(t *testing.T, what string, err error) {
 func TestReplaceKeepsTheLink(t *testing.T) {
 	s := open(t, t.TempDir())
 	c := create(t, s, "first")
-	if _, err := s.Replace(c.ID, stage(t, s, "second")); err != nil {
+	if _, err := s.Replace(c.ID, stage(t, s, "second"), ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := content(t, s, c.Token); got != "second" {
@@ -84,7 +84,7 @@ func TestReplaceKeepsTheLink(t *testing.T) {
 func TestFailedReplaceKeepsTheFiles(t *testing.T) {
 	s := open(t, t.TempDir())
 	c := create(t, s, "first")
-	if _, err := s.Replace(c.ID, "nothing-here"); err == nil {
+	if _, err := s.Replace(c.ID, "nothing-here", ""); err == nil {
 		t.Fatal("want an error")
 	}
 	if got := content(t, s, c.Token); got != "first" {
@@ -95,7 +95,7 @@ func TestFailedReplaceKeepsTheFiles(t *testing.T) {
 func TestNewLink(t *testing.T) {
 	s := open(t, t.TempDir())
 	c := create(t, s, "card")
-	must(t, s.SetAlias(c.ID, "my-card", false))
+	must(t, s.SetAlias(c.ID, "my-card", ""))
 
 	kept, err := s.NewLink(c.ID, false)
 	must(t, err)
@@ -119,17 +119,17 @@ func TestAlias(t *testing.T) {
 	a, b := create(t, s, "a"), create(t, s, "b")
 
 	for _, bad := range []string{"ab", "-abc", "abc-", "Abc", "a b c", "a/b/c", "../abc", "café"} {
-		if err := s.SetAlias(a.ID, bad, false); !errors.Is(err, ErrBadAlias) {
+		if err := s.SetAlias(a.ID, bad, ""); !errors.Is(err, ErrBadAlias) {
 			t.Errorf("alias %q: error = %v", bad, err)
 		}
 	}
 
-	must(t, s.SetAlias(a.ID, "christmas", false))
+	must(t, s.SetAlias(a.ID, "christmas", ""))
 	var taken *AliasTakenError
-	if err := s.SetAlias(b.ID, "christmas", false); !errors.As(err, &taken) || taken.Card.ID != a.ID {
+	if err := s.SetAlias(b.ID, "christmas", ""); !errors.As(err, &taken) || taken.Card.ID != a.ID {
 		t.Fatalf("error = %v, want AliasTakenError for card a", err)
 	}
-	must(t, s.SetAlias(b.ID, "christmas", true))
+	must(t, s.SetAlias(b.ID, "christmas", a.ID))
 	if got, err := s.ByAlias("christmas"); err != nil || got.ID != b.ID {
 		t.Errorf("the alias did not move: %v, %v", got, err)
 	}
@@ -137,10 +137,10 @@ func TestAlias(t *testing.T) {
 		t.Errorf("the old card still has alias %q", got.Alias)
 	}
 
-	must(t, s.SetAlias(b.ID, "new-year", false))
+	must(t, s.SetAlias(b.ID, "new-year", ""))
 	_, err := s.ByAlias("christmas")
 	wantMissing(t, "renamed alias", err)
-	must(t, s.SetAlias(b.ID, "", false))
+	must(t, s.SetAlias(b.ID, "", ""))
 	_, err = s.ByAlias("new-year")
 	wantMissing(t, "removed alias", err)
 }
@@ -148,7 +148,7 @@ func TestAlias(t *testing.T) {
 func TestDelete(t *testing.T) {
 	s := open(t, t.TempDir())
 	c := create(t, s, "card")
-	must(t, s.SetAlias(c.ID, "my-card", false))
+	must(t, s.SetAlias(c.ID, "my-card", ""))
 	must(t, s.Delete(c.ID))
 	_, err := s.ByToken(c.Token)
 	wantMissing(t, "link", err)
@@ -166,7 +166,7 @@ func TestSweep(t *testing.T) {
 	dir := t.TempDir()
 	s := open(t, dir)
 	c := create(t, s, "card")
-	must(t, s.SetAlias(c.ID, "my-card", false))
+	must(t, s.SetAlias(c.ID, "my-card", ""))
 	shares := filepath.Join(dir, "shares")
 	half := filepath.Join(shares, "cards", "00000000000000ff", "files", "v")
 	must(t, errors.Join(
@@ -218,5 +218,60 @@ func TestReadOnly(t *testing.T) {
 	for _, bad := range []string{"", "..", "../admin", "abcdefghijk/", "abcdefghijkmn"} {
 		_, err := r.ByToken(bad)
 		wantMissing(t, bad, err)
+	}
+}
+
+func TestReplaceOnlyTheExpectedVersion(t *testing.T) {
+	s := open(t, t.TempDir())
+	c := create(t, s, "first")
+	newer, err := s.Replace(c.ID, stage(t, s, "second"), c.Version)
+	must(t, err)
+	if _, err := s.Replace(c.ID, stage(t, s, "from first"), c.Version); !errors.Is(err, ErrChanged) {
+		t.Errorf("error = %v, want ErrChanged", err)
+	}
+	if got := content(t, s, newer.Token); got != "second" {
+		t.Errorf("content = %q", got)
+	}
+}
+
+// TestFailedWriteGivesFilesBack makes card.json impossible to replace.
+func TestFailedWriteGivesFilesBack(t *testing.T) {
+	s := open(t, t.TempDir())
+	c := create(t, s, "first")
+	dir := filepath.Join(s.root.Name(), "shares", "cards", c.ID)
+	must(t, os.Chmod(dir, 0o555))
+	defer os.Chmod(dir, 0o755)
+	if _, err := s.Replace(c.ID, stage(t, s, "second"), ""); err == nil {
+		t.Fatal("want an error")
+	}
+	if got := content(t, s, c.Token); got != "first" {
+		t.Errorf("content = %q", got)
+	}
+	if _, err := s.root.Stat("staged/index.html"); err != nil {
+		t.Errorf("the new files are gone: %v", err)
+	}
+}
+
+func TestMoveAliasOnlyFromTheNamedCard(t *testing.T) {
+	s := open(t, t.TempDir())
+	a, b, c := create(t, s, "a"), create(t, s, "b"), create(t, s, "c")
+	must(t, s.SetAlias(b.ID, "christmas", ""))
+	var taken *AliasTakenError
+	if err := s.SetAlias(c.ID, "christmas", a.ID); !errors.As(err, &taken) || taken.Card.ID != b.ID {
+		t.Errorf("error = %v, want AliasTakenError for card b", err)
+	}
+}
+
+func TestWriteFileLeavesOthersAlone(t *testing.T) {
+	root, err := os.OpenRoot(t.TempDir())
+	must(t, err)
+	defer root.Close()
+	must(t, root.WriteFile("a.tmp", []byte("mine"), 0o644))
+	must(t, WriteFile(root, "a", []byte("x")))
+	if b, _ := root.ReadFile("a.tmp"); string(b) != "mine" {
+		t.Errorf("a.tmp = %q", b)
+	}
+	if entries, _ := os.ReadDir(root.Name()); len(entries) != 2 {
+		t.Errorf("leftovers: %v", entries)
 	}
 }

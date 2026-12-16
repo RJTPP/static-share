@@ -423,6 +423,10 @@ func TestCardSettings(t *testing.T) {
 	b.goesTo(b.upload("/cards", "a.html", []byte("x"), "name", "One"), "/cards/.+")
 	one := b.cards()[0]
 	b.goesTo(b.upload("/cards", "a.html", []byte("x"), "name", "Two", "alias", "christmas"), "/cards/.+")
+	two, err := b.h.cards.ByAlias("christmas")
+	if err != nil {
+		t.Fatal(err)
+	}
 	base := "/cards/" + one.ID
 	saved := base + `\?done=saved`
 	now := func() *store.Card {
@@ -444,7 +448,7 @@ func TestCardSettings(t *testing.T) {
 	if now().Alias != "" {
 		t.Error("the alias moved without asking")
 	}
-	b.goesTo(b.post(base+"/settings", "change", "alias", "alias", "christmas", "move", "yes"), saved)
+	b.goesTo(b.post(base+"/settings", "change", "alias", "alias", "christmas", "move-from", two.ID), saved)
 	if now().Alias != "christmas" {
 		t.Error("the alias did not move")
 	}
@@ -515,5 +519,75 @@ func TestHeadersAndStatic(t *testing.T) {
 	}
 	if w := b.get("/healthz"); w.Code != 200 {
 		t.Errorf("health: %d", w.Code)
+	}
+}
+
+// TestFailedFix checks that a fix which stops halfway changes nothing.
+func TestFailedFix(t *testing.T) {
+	b := loggedIn(t)
+	check := b.goesTo(b.upload("/cards", "a.zip", zipOf(t, file{name: "index.html", text: `<img src="/a.png">`},
+		file{name: "index.html.tmp", text: "mine"}, file{name: "sub/b.html", text: `<img src="/a.png">`}, file{name: "a.png"})), "/uploads/.+")
+	staged := filepath.Join(b.dir, "admin", "staging", strings.TrimPrefix(check, "/uploads/"))
+	// The result cannot be recorded, so the fix does not count.
+	if err := os.Chmod(filepath.Join(staged, "files", "a.png"), 0); err != nil {
+		t.Fatal(err)
+	}
+	b.shows(b.post(check+"/fix"), 500, "Nothing was changed")
+	if err := os.Chmod(filepath.Join(staged, "files", "a.png"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	b.shows(b.get(check), 200, "Fix links for me", "Publish as is")
+	if text, _ := os.ReadFile(filepath.Join(staged, "files", "index.html")); string(text) != `<img src="/a.png">` {
+		t.Errorf("index.html = %s", text)
+	}
+	b.goesTo(b.post(check+"/fix"), check)
+	b.goesTo(b.post(check+"/publish"), "/cards/.+")
+	card := b.cards()[0]
+	if b.file(card, "index.html") != `<img src="a.png">` || b.file(card, "sub/b.html") != `<img src="../a.png">` || b.file(card, "index.html.tmp") != "mine" {
+		t.Error("the files are not what the fix should leave")
+	}
+}
+
+// TestUploadWithoutFiles is what a crash during publishing can leave.
+func TestUploadWithoutFiles(t *testing.T) {
+	b := loggedIn(t)
+	check := b.goesTo(b.upload("/cards", "a.zip", problemZip(t)), "/uploads/.+")
+	if err := os.RemoveAll(filepath.Join(b.dir, "admin", "staging", strings.TrimPrefix(check, "/uploads/"), "files")); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(b.get("/").Body.String(), "waiting for your decision") {
+		t.Error("the upload is still offered")
+	}
+	b.restart()
+	if b.staged() != 0 {
+		t.Error("the upload was kept after a restart")
+	}
+}
+
+func TestUnreadableUploadIsKept(t *testing.T) {
+	b := loggedIn(t)
+	check := b.goesTo(b.upload("/cards", "a.zip", problemZip(t)), "/uploads/.+")
+	name := filepath.Join(b.dir, "admin", "staging", strings.TrimPrefix(check, "/uploads/"), "upload.json")
+	if err := os.Chmod(name, 0); err != nil {
+		t.Fatal(err)
+	}
+	b.restart()
+	if err := os.Chmod(name, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	b.shows(b.get(check), 200, "Fix links for me")
+}
+
+func TestPasswordChangedMeanwhile(t *testing.T) {
+	b := loggedIn(t)
+	old, err := b.h.owner.get()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.h.owner.change(old, "a brand new password"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.h.owner.change(old, "another new password"); err == nil {
+		t.Error("the second change also succeeded")
 	}
 }

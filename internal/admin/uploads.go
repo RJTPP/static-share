@@ -28,7 +28,7 @@ const (
 // upload is a set of files that waits for the owner's decision. It lives in its own folder:
 //
 //	admin/staging/<id>/upload.json
-//	admin/staging/<id>/files/
+//	admin/staging/<id>/files/    or fixed/, after a fix
 type upload struct {
 	ID        string         `json:"-"`
 	CardID    string         `json:"cardId,omitempty"` // empty for a new card
@@ -38,12 +38,17 @@ type upload struct {
 	Alias     string         `json:"alias,omitempty"`
 	Gate      *store.Gate    `json:"gate,omitempty"`
 	Report    *check.Report  `json:"report"`
-	Fixed     bool           `json:"fixed,omitempty"`
+	Fixed     bool           `json:"fixed,omitempty"` // says which folder holds the files
 	Changes   []check.Change `json:"changes,omitempty"`
 	CreatedAt time.Time      `json:"createdAt"`
 }
 
-func (u *upload) files() string { return path.Join(stagingDir, u.ID, "files") }
+func (u *upload) files() string {
+	if u.Fixed {
+		return path.Join(stagingDir, u.ID, "fixed")
+	}
+	return path.Join(stagingDir, u.ID, "files")
+}
 
 // uploads manages the waiting uploads.
 type uploads struct {
@@ -87,12 +92,12 @@ func (u *uploads) receive(up *upload, r io.Reader, fileName string) error {
 	return u.root.Remove(temp)
 }
 
-// copyCard fills the upload with a card's current files, to check or fix them.
-func (u *uploads) copyCard(up *upload, files *os.Root) error {
-	if err := u.root.Mkdir(up.files(), 0o755); err != nil {
+// copyFiles copies a card's files to dir, a new folder.
+func (u *uploads) copyFiles(files *os.Root, dir string) error {
+	if err := u.root.Mkdir(dir, 0o755); err != nil {
 		return err
 	}
-	into, err := u.root.OpenRoot(up.files())
+	into, err := u.root.OpenRoot(dir)
 	if err != nil {
 		return err
 	}
@@ -124,21 +129,44 @@ func (u *uploads) check(up *upload) error {
 	return u.write(up)
 }
 
-// fix changes the links that can be fixed, then checks again.
+// fix changes the links that can be fixed, then checks again. It works on a copy, which counts
+// only once upload.json says so. A fix that stops halfway leaves the upload as it was.
 func (u *uploads) fix(up *upload) error {
-	files, err := u.root.OpenRoot(up.files())
+	if up.Fixed {
+		return nil // a double click
+	}
+	old, err := u.root.OpenRoot(up.files())
 	if err != nil {
 		return err
 	}
-	changes, err := check.Fix(files, func(name string, data []byte) error {
+	defer old.Close()
+	fixed := *up
+	fixed.Fixed = true
+	if err := u.root.RemoveAll(fixed.files()); err != nil {
+		return err
+	}
+	if err := u.copyFiles(old, fixed.files()); err != nil {
+		return err
+	}
+	files, err := u.root.OpenRoot(fixed.files())
+	if err != nil {
+		return err
+	}
+	defer files.Close()
+	fixed.Changes, err = check.Fix(files, func(name string, data []byte) error {
 		return store.WriteFile(files, name, data)
 	})
-	files.Close()
 	if err != nil {
 		return err
 	}
-	up.Fixed, up.Changes = true, append(up.Changes, changes...)
-	return u.check(up)
+	if err := u.check(&fixed); err != nil {
+		return err
+	}
+	if err := u.root.RemoveAll(up.files()); err != nil {
+		slog.Error("could not remove the files from before a fix", "error", err)
+	}
+	*up = fixed
+	return nil
 }
 
 func (u *uploads) write(up *upload) error {
@@ -161,7 +189,13 @@ func (u *uploads) get(id string) (*upload, error) {
 		return nil, err
 	}
 	up := &upload{ID: id}
-	return up, json.Unmarshal(b, up)
+	if err := json.Unmarshal(b, up); err != nil {
+		return nil, err
+	}
+	if _, err := u.root.Stat(up.files()); errors.Is(err, fs.ErrNotExist) {
+		return nil, store.ErrNotFound // published, but stopped before the upload was removed
+	}
+	return up, nil
 }
 
 // waiting returns the uploads that need a decision, the newest first.
@@ -187,8 +221,12 @@ func (u *uploads) clear(starting bool) {
 	for _, e := range u.entries() {
 		up, err := u.get(e.Name())
 		if err != nil {
+			unfinished := errors.Is(err, store.ErrNotFound)
+			if !unfinished {
+				slog.Error("could not read an upload", "error", err)
+			}
 			info, statErr := e.Info()
-			if starting || statErr != nil || time.Since(info.ModTime()) > uploadLife {
+			if starting && unfinished || statErr == nil && time.Since(info.ModTime()) > uploadLife {
 				u.remove(e.Name())
 			}
 			continue

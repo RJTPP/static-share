@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"path"
@@ -165,18 +166,13 @@ func (h *Handler) uploadFailed(w http.ResponseWriter, r *http.Request, up *uploa
 
 // publish moves the files into place and returns the page to show next.
 func (h *Handler) publish(up *upload) (string, error) {
-	if up.Recheck {
-		card, err := h.cards.Get(up.CardID)
-		if err != nil {
-			return "", err
-		}
-		if card.Version != up.Version {
+	if up.CardID != "" {
+		_, err := h.cards.Replace(up.CardID, up.files(), up.Version)
+		if errors.Is(err, store.ErrChanged) {
 			h.uploads.remove(up.ID)
 			return "", userError("The card got new files after this check, so this fix was not published. Check the card again.")
 		}
-	}
-	if up.CardID != "" {
-		if _, err := h.cards.Replace(up.CardID, up.files()); err != nil {
+		if err != nil {
 			return "", err
 		}
 		h.uploads.remove(up.ID)
@@ -188,13 +184,10 @@ func (h *Handler) publish(up *upload) (string, error) {
 	}
 	h.uploads.remove(up.ID)
 	if up.Alias != "" {
-		var taken *store.AliasTakenError
-		err := h.cards.SetAlias(card.ID, up.Alias, false)
-		if errors.As(err, &taken) || errors.Is(err, store.ErrBadAlias) {
+		// The card is live by now, so a failure here must not look as if nothing happened.
+		if err := h.cards.SetAlias(card.ID, up.Alias, ""); err != nil {
+			slog.Warn("could not set an alias", "card", card.ID, "error", err)
 			return "/cards/" + card.ID + "?done=no-alias", nil
-		}
-		if err != nil {
-			return "", err
 		}
 	}
 	return "/cards/" + card.ID + "?done=created", nil
@@ -288,7 +281,7 @@ func (h *Handler) recheck(w http.ResponseWriter, r *http.Request) {
 	up, err := h.uploads.begin()
 	if err == nil {
 		up.CardID, up.Name, up.Recheck, up.Version = card.ID, card.Name, true, card.Version
-		err = h.uploads.copyCard(up, files)
+		err = h.uploads.copyFiles(files, up.files())
 	}
 	if err == nil {
 		err = h.checkUpload(w, r, up)
@@ -327,10 +320,10 @@ func (h *Handler) changeCard(w http.ResponseWriter, r *http.Request) {
 		}
 	case "alias":
 		alias := cleanAlias(form.Get("alias"))
-		err = h.cards.SetAlias(id, alias, form.Get("move") == "yes")
+		err = h.cards.SetAlias(id, alias, form.Get("move-from"))
 		var taken *store.AliasTakenError
 		if errors.As(err, &taken) {
-			extra = view{"MoveAlias": alias, "MoveFrom": taken.Card.Name}
+			extra = view{"MoveAlias": alias, "MoveFrom": taken.Card}
 			err = userError(fmt.Sprintf("Another card, “%s”, uses that readable link.", taken.Card.Name))
 		} else if errors.Is(err, store.ErrBadAlias) {
 			err = badAlias
