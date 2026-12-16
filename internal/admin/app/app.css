@@ -1919,3 +1919,4 @@ summary.line.top-line { grid-template-columns: 1fr auto; }
   dialog .drop .ph-t { display: none; }
 }
 .row.center { justify-content: center; }
+#qr-code { display: grid; }
