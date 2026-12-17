@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -30,7 +31,15 @@ func (h *Handler) firstSettings() error {
 		return err
 	}
 	h.keepSettings(s)
+	if u := h.shareURL(); u != nil && h.ownersHost(u) { // ADMIN_URL was changed later
+		slog.Warn("the share address and ADMIN_URL have the same hostname, so a shared site could use the owner's login; change one of them")
+	}
 	return nil
+}
+
+// ownersHost reports whether the owner logs in at the same hostname.
+func (h *Handler) ownersHost(u *url.URL) bool {
+	return slices.ContainsFunc(h.cfg.AdminURLs, func(a *url.URL) bool { return strings.EqualFold(a.Hostname(), u.Hostname()) })
 }
 
 func (h *Handler) shareURL() *url.URL {
@@ -73,7 +82,7 @@ func (h *Handler) readShareURL(value string) (*url.URL, error) {
 	case err != nil || !strings.Contains(u.Host, ".") && u.Hostname() != "localhost" && !strings.Contains(u.Host, "["):
 		return nil, problem("address.bad")
 	// Ports do not count: browsers share cookies between ports of one hostname.
-	case strings.EqualFold(u.Hostname(), h.cfg.AdminURL.Hostname()):
+	case h.ownersHost(u):
 		return nil, problem("address.same")
 	}
 	return u, nil

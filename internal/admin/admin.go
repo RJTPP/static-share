@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -68,8 +69,13 @@ func New(cfg *config.Config, sites *store.Store) (*Handler, error) {
 	if err := h.firstSettings(); err != nil {
 		return nil, err
 	}
-	if cfg.AdminURL.Scheme == "http" {
-		slog.Warn("ADMIN_URL does not use https; use this only on a private network")
+	if n := len(cfg.AdminURLs); n > 1 {
+		slog.Info("the owner can log in at more than one address", "count", n, "ADMIN_URL", cfg.AdminURLs)
+	}
+	for _, u := range cfg.AdminURLs {
+		if u.Scheme == "http" {
+			slog.Warn("passwords sent to this address are not encrypted; use it only on a private network", "ADMIN_URL", u.String())
+		}
 	}
 	h.routes()
 	return h, nil
@@ -178,7 +184,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	// The sites' hostname belongs to the same site, so the login cookie alone does not prove that
 	// a change came from the admin's own pages.
-	if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Header.Get("Origin") != h.cfg.AdminURL.String() {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead && h.from(r) == nil {
 		fail(w, http.StatusForbidden, words.T("error.origin"))
 		return
 	}
@@ -208,24 +214,47 @@ func (h *Handler) policy() string {
 		"manifest-src 'self'; connect-src 'self'; frame-src 'self'" + share + "; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
 }
 
-func (h *Handler) secure() bool { return h.cfg.AdminURL.Scheme == "https" }
+// from is the one of the owner's addresses that a request says it comes from, or nil. Browsers say it
+// with every change, and a page cannot make it up.
+func (h *Handler) from(r *http.Request) *url.URL {
+	origin := r.Header.Get("Origin")
+	for _, u := range h.cfg.AdminURLs {
+		if u.String() == origin {
+			return u
+		}
+	}
+	return nil
+}
 
-func (h *Handler) cookieName() string {
-	if h.secure() {
+func cookieName(u *url.URL) string {
+	if u.Scheme == "https" {
 		return "__Host-owner" // the prefix keeps other hostnames from setting it
 	}
 	return "owner"
 }
 
+// loggedIn looks for the cookie of the address that the request comes from, so a page at an http
+// address cannot use a login at an https one. Browsers do not say where a simple read comes from, but
+// they do not let another address see the answer either.
 func (h *Handler) loggedIn(r *http.Request, o *owner) bool {
-	c, err := r.Cookie(h.cookieName())
-	return err == nil && auth.Signed(o.SessionKey, cookieUse, c.Value, time.Now())
+	from := h.from(r)
+	for _, u := range h.cfg.AdminURLs {
+		if from != nil && from != u {
+			continue
+		}
+		if c, err := r.Cookie(cookieName(u)); err == nil && auth.Signed(o.SessionKey, cookieUse, c.Value, time.Now()) {
+			return true
+		}
+	}
+	return false
 }
 
-func (h *Handler) setLogin(w http.ResponseWriter, o *owner) {
+// setLogin answers a change, so the request always comes from one of the owner's addresses.
+func (h *Handler) setLogin(w http.ResponseWriter, r *http.Request, o *owner) {
+	u := h.from(r)
 	http.SetCookie(w, &http.Cookie{
-		Name: h.cookieName(), Value: auth.Sign(o.SessionKey, cookieUse, time.Now().Add(loginLife)),
-		Path: "/", MaxAge: int(loginLife.Seconds()), HttpOnly: true, Secure: h.secure(), SameSite: http.SameSiteStrictMode,
+		Name: cookieName(u), Value: auth.Sign(o.SessionKey, cookieUse, time.Now().Add(loginLife)),
+		Path: "/", MaxAge: int(loginLife.Seconds()), HttpOnly: true, Secure: u.Scheme == "https", SameSite: http.SameSiteStrictMode,
 	})
 }
 
@@ -271,7 +300,7 @@ func (h *Handler) setup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("the owner's password was created")
-	h.setLogin(w, o)
+	h.setLogin(w, r, o)
 	reply(w, nil)
 }
 
@@ -282,7 +311,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if o, ok := h.checkPassword(w, r, in.Password); ok {
-		h.setLogin(w, o)
+		h.setLogin(w, r, o)
 		reply(w, nil)
 	}
 }
@@ -352,6 +381,6 @@ func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) {
 		h.failed(w, r, err)
 		return
 	}
-	h.setLogin(w, o)
+	h.setLogin(w, r, o)
 	reply(w, nil)
 }

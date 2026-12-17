@@ -8,14 +8,15 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
 
 // Config holds the settings for both the client and the admin.
 type Config struct {
-	ShareURL  string   // the first value of the share address, from an older installation
-	AdminURL  *url.URL // address of the admin; nil in the client
+	ShareURL  string     // the first value of the share address, from an older installation
+	AdminURLs []*url.URL // where the owner logs in, one or more; none in the client
 	DataDir   string
 	Listen    string
 	Proxies   []netip.Prefix // proxies allowed to state the visitor's address
@@ -38,7 +39,7 @@ func load(env func(string) string, admin bool) (*Config, error) {
 	}
 	c := &Config{DataDir: or("DATA_DIR", "/data"), Listen: or("LISTEN", ":8080")}
 
-	for _, s := range strings.FieldsFunc(or("TRUST_PROXY", ""), func(r rune) bool { return r == ',' || r == ' ' }) {
+	for _, s := range list(or("TRUST_PROXY", "")) {
 		p, err := prefix(s)
 		if err != nil {
 			return nil, fmt.Errorf("TRUST_PROXY: %q is not an IP address or range", s)
@@ -50,8 +51,8 @@ func load(env func(string) string, admin bool) (*Config, error) {
 	}
 
 	var err error
-	if c.AdminURL, err = Origin(or("ADMIN_URL", "")); err != nil {
-		return nil, errors.New("ADMIN_URL must be an address such as https://share-admin.example.com, without a path")
+	if c.AdminURLs, err = origins(or("ADMIN_URL", "")); err != nil {
+		return nil, err
 	}
 	c.ShareURL = or("SHARE_URL", "")
 	mb, err := strconv.ParseInt(or("MAX_UPLOAD_MB", "95"), 10, 32)
@@ -60,6 +61,33 @@ func load(env func(string) string, admin bool) (*Config, error) {
 	}
 	c.MaxUpload = mb << 20
 	return c, nil
+}
+
+// list splits "a, b". Commas and spaces both work.
+func list(value string) []string {
+	return strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == ' ' })
+}
+
+// origins reads the owner's addresses.
+func origins(value string) ([]*url.URL, error) {
+	var all []*url.URL
+	for _, s := range list(value) {
+		u, err := Origin(s)
+		if err != nil {
+			return nil, fmt.Errorf("ADMIN_URL: %q is not an address such as https://share-admin.example.com, without a path", s)
+		}
+		// Browsers send the cookie of an http address to the https one too, when the hostname is the same.
+		if slices.ContainsFunc(all, func(o *url.URL) bool { return o.Hostname() == u.Hostname() && o.Scheme != u.Scheme }) {
+			return nil, fmt.Errorf("ADMIN_URL: %s is listed with both http and https; keep only the https one", u.Hostname())
+		}
+		if !slices.ContainsFunc(all, func(o *url.URL) bool { return o.String() == u.String() }) {
+			all = append(all, u)
+		}
+	}
+	if len(all) == 0 {
+		return nil, errors.New("ADMIN_URL must be an address such as https://share-admin.example.com")
+	}
+	return all, nil
 }
 
 // SharesDir is the part of the data folder that the client reads.

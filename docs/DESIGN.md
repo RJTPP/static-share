@@ -209,11 +209,13 @@ There is one owner and one password, with no username.
 
 **Protecting requests**
 
-- **Every change** needs an `Origin` that matches the admin's address. `SameSite` alone is not enough, because the two hostnames belong to the same site.
+- **Every change** needs an `Origin` that matches one of the admin's addresses. `SameSite` alone is not enough, because the two hostnames belong to the same site.
 - **Headers:** a strict `Content-Security-Policy` with no inline scripts or styles, and `frame-ancestors 'none'`. The only outside address in it is the share address, for previews.
 - **Text:** the browser app builds every page with one function that escapes what it is given. A name or an answer can never become part of the page.
 
-Plain HTTP is allowed only when `ADMIN_URL` starts with `http://`, for use on a private network. The cookie then loses `Secure` and its `__Host-` prefix, and the app logs a warning.
+**Several addresses:** `ADMIN_URL` can hold more than one, such as one at home and one from outside. A change counts only with the cookie of the kind that its own address uses, so a page at an `http://` address cannot use the login of an `https://` one. The share address must have a different hostname from all of them.
+
+Plain HTTP is allowed only for an address in `ADMIN_URL` that starts with `http://`, for use on a private network. Its cookie has no `Secure` and no `__Host-` prefix, and the app logs a warning. Someone who reads the password or the login there can use it at every address.
 
 ### 5.2 Pages
 
@@ -681,7 +683,7 @@ The setup is in [compose.yaml](../compose.yaml), and [INSTALL.md](./INSTALL.md) 
 | Setting | Used by | Meaning |
 |---|---|---|
 | `VERSION` | `compose.yaml` | The release to run, such as `0.1.0`; default `latest` |
-| `ADMIN_URL` | Admin | Address of the admin |
+| `ADMIN_URL` | Admin | Address of the admin, or several separated by commas |
 | `TRUST_PROXY` | Both | Proxy addresses allowed to state the visitor's address |
 | `MAX_UPLOAD_MB` | Admin | Upload limit, default 95 |
 | `LISTEN` | Both | Address and port inside the container, default `:8080` |
@@ -714,7 +716,7 @@ The setup is in [compose.yaml](../compose.yaml), and [INSTALL.md](./INSTALL.md) 
 - **Links:** turned-off, replaced and unknown tokens give identical responses.
 - **Aliases:** forward correctly, move between sites, and stop working when removed or when the site is off.
 - **Setup:** the page disappears once a password exists, and two submissions at once create only one.
-- **Admin:** a request from the client's origin is refused, every address needs the login, and a share address with the admin's hostname is refused.
+- **Admin:** a request from the client's origin is refused, every address needs the login, and a share address with the hostname of one of the admin's addresses is refused. With several addresses, each kind of login works only where it belongs.
 - **Previews:** an expired or changed address fails; one site's address does not open another; a preview is not counted.
 - **Drafts:** file names follow the upload rules; a draft is not published over newer files; undo brings back files, icon and answers.
 - **Templates:** answers with HTML, scripts and unsafe links come out harmless, in every design; a hostile template gets nothing from the admin and changes nothing there; a changed or deleted template leaves its sites as they were.

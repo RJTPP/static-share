@@ -28,6 +28,7 @@ type browser struct {
 	h      *Handler
 	dir    string
 	cookie *http.Cookie
+	more   []string // further addresses of the owner
 }
 
 func newBrowser(t *testing.T) *browser {
@@ -47,8 +48,12 @@ func (b *browser) restartWith(share string) {
 		b.t.Fatal(err)
 	}
 	b.t.Cleanup(func() { s.Close() })
-	admin, _ := url.Parse(address)
-	if b.h, err = New(&config.Config{ShareURL: share, AdminURL: admin, MaxUpload: 1 << 20}, s); err != nil {
+	var admins []*url.URL
+	for _, a := range append([]string{address}, b.more...) {
+		u, _ := url.Parse(a)
+		admins = append(admins, u)
+	}
+	if b.h, err = New(&config.Config{ShareURL: share, AdminURLs: admins, MaxUpload: 1 << 20}, s); err != nil {
 		b.t.Fatal(err)
 	}
 }
@@ -296,6 +301,58 @@ func TestOtherOriginsAreRefused(t *testing.T) {
 		}
 	}
 	b.says(b.get("/api/state"), 200)
+}
+
+// TestSeveralAddresses checks that each of the owner's addresses has a login of its own, and that a
+// page at the http one cannot use the login of the https one.
+func TestSeveralAddresses(t *testing.T) {
+	const home = "http://192.0.2.10:8081"
+	b := &browser{t: t, dir: t.TempDir(), more: []string{home, "https://admin.home.example.com"}}
+	b.restart()
+	send := func(method, path, origin, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, "/api/"+path, strings.NewReader(body))
+		if origin != "" {
+			r.Header.Set("Origin", origin)
+		}
+		for _, c := range cookies {
+			r.AddCookie(c)
+		}
+		w := httptest.NewRecorder()
+		b.h.ServeHTTP(w, r)
+		return w
+	}
+	login := `{"password":"` + password + `"}`
+	first := send("POST", "setup", address, login)
+	b.says(first, 200)
+	second := send("POST", "login", home, login)
+	b.says(second, 200)
+	third := send("POST", "login", "https://admin.home.example.com", login)
+	b.says(third, 200)
+	strict, plain, inside := first.Result().Cookies()[0], second.Result().Cookies()[0], third.Result().Cookies()[0]
+	if strict.Name != "__Host-owner" || !strict.Secure || inside.Name != "__Host-owner" || !inside.Secure {
+		t.Errorf("https cookies: %v, %v", strict, inside)
+	}
+	if plain.Name != "owner" || plain.Secure || !plain.HttpOnly || plain.SameSite != http.SameSiteStrictMode {
+		t.Errorf("http cookie: %v", plain)
+	}
+	for _, c := range []*http.Cookie{strict, plain, inside} {
+		b.says(send("GET", "state", "", "", c), 200)
+	}
+	zone := `{"timeZone":"UTC"}`
+	b.says(send("PUT", "settings", address, zone, strict), 200)
+	b.says(send("PUT", "settings", home, zone, plain), 200)
+	b.says(send("PUT", "settings", home, zone, strict), 401)
+	b.says(send("PUT", "settings", address, zone, plain), 401)
+	for _, other := range []string{"", "null", "https://192.0.2.10:8081", "http://192.0.2.10", "https://share.example.com", address + "," + home} {
+		b.says(send("PUT", "settings", other, zone, strict, plain), 403)
+		b.says(send("POST", "login", other, login), 403)
+	}
+	for _, share := range []string{"http://192.0.2.10:9000", "https://admin.home.example.com:8443", address + ":1"} {
+		b.says(send("PUT", "settings", address, `{"shareUrl":"`+share+`"}`, strict), 422, "log in address")
+	}
+	b.says(send("POST", "logout", home, "", plain), 200) // logs out everywhere
+	b.says(send("GET", "state", "", "", strict), 401)
+	b.says(send("GET", "state", "", "", plain), 401)
 }
 
 func TestLoginLimit(t *testing.T) {

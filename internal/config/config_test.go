@@ -13,6 +13,10 @@ func TestLoad(t *testing.T) {
 		{"missing address", "ADMIN_URL", "", true},
 		{"address with a path", "ADMIN_URL", "https://example.com/admin", true},
 		{"not a web address", "ADMIN_URL", "ftp://example.com", true},
+		{"several addresses", "ADMIN_URL", "https://share-admin.example.com, http://192.0.2.10:8081", false},
+		{"one of several is wrong", "ADMIN_URL", "https://share-admin.example.com,192.0.2.10", true},
+		{"http and https of one host", "ADMIN_URL", "https://share-admin.example.com,http://Share-Admin.example.com:8081", true},
+		{"only a comma", "ADMIN_URL", ",", true},
 		{"proxy list", "TRUST_PROXY", "172.16.0.0/12, 192.0.2.1", false},
 		{"bad proxy", "TRUST_PROXY", "proxy", true},
 		{"bad upload size", "MAX_UPLOAD_MB", "lots", true},
@@ -30,6 +34,13 @@ func TestLoad(t *testing.T) {
 				t.Fatalf("error = %v, want error: %v", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestSeveralAdminAddresses(t *testing.T) {
+	all, err := origins("https://Share-Admin.example.com:443/,http://192.0.2.10:8081 https://share-admin.example.com")
+	if err != nil || len(all) != 2 || all[0].String() != "https://share-admin.example.com" || all[1].String() != "http://192.0.2.10:8081" {
+		t.Errorf("%v, %v", all, err)
 	}
 }
 

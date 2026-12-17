@@ -83,6 +83,22 @@ Set `TRUST_PROXY` to the exact address your proxy connects from, if you can. If 
 
 You can leave the owner hostname out of public DNS and open it only on your home network or VPN. The app works the same.
 
+### Log in at more than one address
+
+You may want one address at home and another from outside. This needs version 0.2.0 or newer. List them in `.env`, separated by commas, and run `docker compose up -d` again:
+
+```text
+ADMIN_URL=https://share-admin.example.com,https://share-admin.home.example.com
+```
+
+- Send each address through your proxy to port 8081. The app's own ports are open only on the server itself, so other devices cannot use them directly.
+- You log in once at each hostname. **Log out of all devices** covers all of them.
+- The visitors' address needs a hostname that differs from every address in the list.
+- Do not list one hostname with both `http` and `https`; the app then does not start.
+- An address can start with `http://`, such as your server's address at home. Your password then travels unencrypted, so use it only on a network you trust. The app's log warns about it.
+
+If one hostname can lead to your server both at home and from outside, you do not need a second address.
+
 ## Check the installation
 
 - [ ] Run `docker compose ps`. Both `admin` and `client` should be healthy.
