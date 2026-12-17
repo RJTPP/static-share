@@ -13,7 +13,7 @@ import (
 
 func gateOf(t *testing.T, prompt, answer string) *store.Gate {
 	t.Helper()
-	hash, err := auth.Hash(auth.CleanAnswer(answer))
+	hash, err := auth.Hash(auth.CleanAnswer(answer, false))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,5 +200,29 @@ func TestGatePageWords(t *testing.T) {
 	}
 	if !strings.Contains(page, "Too many tries") || strings.Contains(page, "<input") {
 		t.Error("after too many tries there is still a field")
+	}
+}
+
+// TestExactAnswer checks when capitals count. A gate from an older version has no mark for it.
+func TestExactAnswer(t *testing.T) {
+	s := newFixture(t)
+	site := s.site(example)
+	for _, exact := range []bool{false, true} {
+		hash, err := auth.Hash(auth.CleanAnswer("Pine Cone", exact))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.store.SetGate(site.ID, &store.Gate{Prompt: store.PasswordPrompt, AnswerHash: hash, Exact: exact}); err != nil {
+			t.Fatal(err)
+		}
+		wrong := 303
+		if exact {
+			wrong = 403
+		}
+		for answer, want := range map[string]int{"Pine Cone": 303, " Pine  Cone ": 303, "pine cone": wrong, "PINE CONE": wrong, "pine": 403} {
+			if got := s.answer(site, answer, "192.0.2.1").Code; got != want {
+				t.Errorf("exact %v, %q: %d, want %d", exact, answer, got, want)
+			}
+		}
 	}
 }

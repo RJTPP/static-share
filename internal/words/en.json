@@ -290,6 +290,8 @@
     "passwordNeeded": "Type the password that visitors need.",
     "questionNeeded": "Type a question.",
     "answerNeeded": "Type the answer.",
+    "exact": "Capitals must match",
+    "answerAgain": "Type the answer again to change how capitals count.",
     "tooLong": "Use at most 200 characters for the password or answer."
   },
   "link": {

@@ -78,7 +78,7 @@ func (h *Handler) unlock(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxAnswer)
 	right := false
 	if err := r.ParseForm(); err == nil {
-		right, err = auth.Verify(auth.CleanAnswer(r.PostForm.Get("answer")), site.Gate.AnswerHash)
+		right, err = auth.Verify(auth.CleanAnswer(r.PostForm.Get("answer"), site.Gate.Exact), site.Gate.AnswerHash)
 		if err != nil {
 			slog.Error("could not check an answer", "site", site.ID, "error", err)
 			http.Error(w, words.T("visit.failed"), http.StatusInternalServerError)

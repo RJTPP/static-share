@@ -15,7 +15,8 @@ ${option("password")}
 ${sub("password", field("gate-password", t("gate.passwordLabel"), { secret: true, max: 200, help: kind === "password" && t("gate.keep"), more: h`autocomplete="new-password"` }))}
 ${option("question")}
 ${sub("question", h`${field("gate-question", t("gate.questionLabel"), { value: gate?.question, max: 200, more: h`placeholder="${t("gate.questionExample")}"` })}
-${field("gate-answer", t("gate.answerLabel"), { max: 200, help: t(kind === "question" ? "gate.keep" : "gate.answerHelp"), more: h`autocomplete="off"` })}`)}
+${field("gate-answer", t("gate.answerLabel"), { max: 200, help: t(kind === "question" ? "gate.keep" : "gate.answerHelp"), more: h`autocomplete="off"` })}
+<label class="row between exact"><span>${t("gate.exact")}</span><input class="sw" type="checkbox" role="switch" id="gate-exact" ${gate?.exact && "checked"}></label>`)}
 <div class="sub all" data-from ${kind === "anyone" && "hidden"}>${field("gate-from", t("gate.from"), { optional: true, max: 60, value: gate?.from, help: t("gate.fromHelp") })}</div></fieldset>`;
 }
 
@@ -41,5 +42,7 @@ export function readGate(old) {
   const secret = $("#gate-answer").value;
   if (!question) return refuse("gate-question", t("gate.questionNeeded"));
   if (!secret.trim() && !stays) return refuse("gate-answer", t("gate.answerNeeded"));
-  return { kind, question, secret, from };
+  const exact = $("#gate-exact").checked;
+  if (!secret.trim() && exact !== Boolean(old.exact)) return refuse("gate-answer", t("gate.answerAgain"));
+  return { kind, question, secret, from, exact };
 }

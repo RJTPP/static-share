@@ -42,7 +42,8 @@ type Site struct {
 type Gate struct {
 	Prompt     string `json:"prompt"`
 	AnswerHash string `json:"answerHash"`
-	From       string `json:"from,omitempty"` // who sent it, if the owner wants to say so
+	Exact      bool   `json:"exact,omitempty"` // capitals count; always so for a password, but not for those of before 0.2.0
+	From       string `json:"from,omitempty"`  // who sent it, if the owner wants to say so
 }
 
 // PasswordPrompt is the prompt of a gate that asks for a password.

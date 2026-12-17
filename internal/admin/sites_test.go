@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"static-share/internal/auth"
+	"static-share/internal/store"
 )
 
 func TestCreateSite(t *testing.T) {
@@ -221,6 +222,51 @@ func TestSiteSettings(t *testing.T) {
 	if len(b.sites()) != 1 {
 		t.Error("want one site left")
 	}
+}
+
+// TestExactGate checks that capitals count in a password, and in an answer if the owner wants that.
+func TestExactGate(t *testing.T) {
+	b := loggedIn(t)
+	var a siteAnswer
+	up := "uploads/" + b.upload("a.html", []byte("x")) + "/publish"
+	b.answer(b.ask("POST", up, `{"name":"A","gate":{"kind":"password","secret":" PineCone "}}`), &a)
+	id := a.Site.ID
+	check := func(answer string, exact bool) {
+		t.Helper()
+		g := b.stored(id).Gate
+		if ok, err := auth.Verify(answer, g.AnswerHash); !ok || err != nil || g.Exact != exact {
+			t.Errorf("%q does not match, or exact is %v: %v", answer, g.Exact, err)
+		}
+	}
+	check("PineCone", true)
+	b.says(b.ask("PATCH", "sites/"+id, `{"gate":{"kind":"password","from":"Mira"}}`), 200)
+	check("PineCone", true)
+
+	ask := func(more string) *httptest.ResponseRecorder {
+		return b.ask("PATCH", "sites/"+id, `{"gate":{"kind":"question","question":"Where?"`+more+`}}`)
+	}
+	b.says(ask(`,"secret":"Rome"`), 200)
+	check("rome", false)
+	b.says(ask(`,"exact":true`), 422, "Type the answer again")
+	check("rome", false)
+	b.says(ask(`,"exact":true,"secret":"Rome"`), 200, `"exact":true`)
+	check("Rome", true)
+	b.says(ask(`,"exact":true`), 200)
+	check("Rome", true)
+	b.says(ask(``), 422, "Type the answer again")
+
+	// A password of an older version goes on as it was until it is typed again.
+	hash, err := auth.Hash("rosebud")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.h.sites.SetGate(id, &store.Gate{Prompt: store.PasswordPrompt, AnswerHash: hash}); err != nil {
+		t.Fatal(err)
+	}
+	b.says(b.ask("PATCH", "sites/"+id, `{"gate":{"kind":"password","from":"Jun"}}`), 200)
+	check("rosebud", false)
+	b.says(b.ask("PATCH", "sites/"+id, `{"gate":{"kind":"password","secret":"Rosebud"}}`), 200)
+	check("Rosebud", true)
 }
 
 func TestGateSettings(t *testing.T) {

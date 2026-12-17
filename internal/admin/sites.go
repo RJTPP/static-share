@@ -488,15 +488,18 @@ func readGate(data []byte, old *store.Gate) (*store.Gate, error) {
 	if len(data) == 0 {
 		return nil, nil
 	}
-	var in *struct{ Kind, Question, Secret, From string }
+	var in *struct {
+		Kind, Question, Secret, From string
+		Exact                        bool // for a question
+	}
 	if err := json.Unmarshal(data, &in); err != nil {
 		return nil, problem("error.unclear")
 	}
 	if in == nil {
 		return nil, nil
 	}
-	answer := auth.CleanAnswer(in.Secret)
-	gate := &store.Gate{From: cleanText(in.From, 60)}
+	gate := &store.Gate{From: cleanText(in.From, 60), Exact: in.Exact || in.Kind == "password"}
+	answer := auth.CleanAnswer(in.Secret, gate.Exact)
 	needed := "gate.passwordNeeded"
 	switch in.Kind {
 	case "password":
@@ -515,7 +518,11 @@ func readGate(data []byte, old *store.Gate) (*store.Gate, error) {
 	wasPassword := old != nil && old.Prompt == store.PasswordPrompt
 	switch {
 	case answer == "" && old != nil && wasPassword == (in.Kind == "password"):
-		gate.AnswerHash = old.AnswerHash
+		// Only its hash is known, so how it is compared cannot change without typing it again.
+		if !wasPassword && gate.Exact != old.Exact {
+			return nil, problem("gate.answerAgain")
+		}
+		gate.AnswerHash, gate.Exact = old.AnswerHash, old.Exact
 		return gate, nil
 	case answer == "":
 		return nil, problem(needed)

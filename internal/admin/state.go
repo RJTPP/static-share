@@ -40,6 +40,7 @@ type siteJSON struct {
 type gateJSON struct {
 	Kind     string `json:"kind"` // "password" or "question"
 	Question string `json:"question,omitempty"`
+	Exact    bool   `json:"exact,omitempty"` // capitals count in the answer to the question
 	From     string `json:"from,omitempty"`
 }
 
@@ -51,7 +52,7 @@ func (h *Handler) siteJSON(c *store.Site) siteJSON {
 	if c.Gate != nil {
 		v.Gate = &gateJSON{Kind: "password", From: c.Gate.From}
 		if c.Gate.Prompt != store.PasswordPrompt {
-			v.Gate.Kind, v.Gate.Question = "question", c.Gate.Prompt
+			v.Gate.Kind, v.Gate.Question, v.Gate.Exact = "question", c.Gate.Prompt, c.Gate.Exact
 		}
 	}
 	v.Letter, v.Tone = tile(c.Name, c.ID)

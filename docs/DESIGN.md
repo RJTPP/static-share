@@ -163,7 +163,7 @@ POST /unlock/<token>       wrong -> gate page with "That's not it"
                            right -> set cookie, redirect to the site
 ```
 
-- **Matching** ignores case, leading and trailing spaces, and repeated spaces. Text is normalised to Unicode NFKC first, so accented and non-Latin answers match however they were typed.
+- **Matching** ignores leading and trailing spaces, and repeated spaces. Capitals count in a password. In an answer to a question they do not, unless the owner turns on "Capitals must match". Passwords set before version 0.2.0 go on ignoring them until they are set again, because only their hash is known. Text is normalised to Unicode NFKC first, so accented and non-Latin answers match however they were typed.
 - **Storage:** the answer is hashed with scrypt. The owner can set a new answer but cannot see the old one.
 - **Coverage:** the gate protects every file in the site, not only its first page.
 - **Who sent it:** the owner can add a name, and the page then says "Mira sent you a private page". It is empty at first, because the app never shows a name by itself.

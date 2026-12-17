@@ -74,7 +74,7 @@ Open **Sites** and select the site by name. You can also copy its link directly 
 
 ### Choose who can open it
 
-Under **Who can open it**, choose **Anyone with the link**, **With a password** or **With a question**. For a question, visitors see the prompt and type the answer. Matching ignores case and extra spaces. Keep a copy of the password or answer. You can replace it later, but you can’t read it back.
+Under **Who can open it**, choose **Anyone with the link**, **With a password** or **With a question**. A password must match exactly, capitals too. For a question, visitors see the prompt and type the answer. “Rome” and “rome” are both right, unless you turn on **Capitals must match**. Spaces before and after never matter. Keep a copy of the password or answer. You can replace it later, but you can’t read it back.
 
 These options keep casual visitors out. Keep sensitive files elsewhere.
 

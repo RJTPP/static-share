@@ -1123,6 +1123,7 @@ legend { padding: 0; }
 .split { display: grid; gap: 14px; align-items: center; }
 .split .btn { justify-self: start; }
 dialog .split { border-top: 1px solid var(--line); padding-top: 16px; }
+.exact { min-height: 44px; cursor: pointer; }
 .gate .sub.all { padding: 4px 12px 0; }
 .box { border: 0; }
 .top > div > .ib:last-child { margin-right: -10px; }
