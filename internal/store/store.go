@@ -229,6 +229,11 @@ func (s *Store) SetGate(id string, gate *Gate) error {
 	})
 }
 
+// NewRound forgets the wrong answers on the site. Those who have unlocked it stay in.
+func (s *Store) NewRound(id string) error {
+	return s.change(id, func(c *Site) { c.Round++ })
+}
+
 // SetAlias gives the site an alias, or removes it when alias is empty. If another site has the
 // alias it returns an AliasTakenError, unless moveFrom is that site's id.
 func (s *Store) SetAlias(id, alias, moveFrom string) error {

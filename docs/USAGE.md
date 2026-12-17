@@ -76,6 +76,8 @@ Open **Sites** and select the site by name. You can also copy its link directly 
 
 Under **Who can open it**, choose **Anyone with the link**, **With a password** or **With a question**. A password must match exactly, capitals too. One that you set before version 0.2.0 ignores capitals until you set it again. For a question, visitors see the prompt and type the answer. “Rome” and “rome” are both right, unless you turn on **Capitals must match**. Extra spaces never matter. Keep a copy of the password or answer. You can replace it later, but you can’t read it back.
 
+After 10 wrong answers, a visitor has to wait 15 minutes. While somebody is trying out lots of answers on a site, one wrong answer is enough. If someone you know is locked out, open **Who can open it** and choose **Let everyone try again**.
+
 These options keep casual visitors out. Keep sensitive files elsewhere.
 
 | If you want to… | Do this |

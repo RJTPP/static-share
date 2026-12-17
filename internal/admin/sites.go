@@ -468,6 +468,11 @@ func (h *Handler) newLink(w http.ResponseWriter, r *http.Request) {
 	h.replySite(w, r, r.PathValue("id"), err)
 }
 
+// newRound lets everyone answer again who had to wait after too many wrong answers.
+func (h *Handler) newRound(w http.ResponseWriter, r *http.Request) {
+	h.replySite(w, r, r.PathValue("id"), h.sites.NewRound(r.PathValue("id")))
+}
+
 func (h *Handler) deleteSite(w http.ResponseWriter, r *http.Request) {
 	if err := h.sites.Delete(r.PathValue("id")); err != nil {
 		h.failed(w, r, err)

@@ -64,14 +64,8 @@ func (h *Handler) unlock(w http.ResponseWriter, r *http.Request) {
 		h.toSite(w, site)
 		return
 	}
-	visitor, all := site.ID+" "+auth.Visitor(r, h.cfg.Proxies), site.ID
-	// The site's limit comes first, so a site that is locked stops recording visitors.
-	if !h.perSite.Take(all) {
-		h.gate(w, site, http.StatusTooManyRequests, words.T("visit.lockedAll"))
-		return
-	}
-	if !h.perVisitor.Take(visitor) {
-		h.perSite.GiveBack(all)
+	giveBack, ok := h.guesses.take(site, auth.Visitor(r, h.cfg.Proxies))
+	if !ok {
 		h.gate(w, site, http.StatusTooManyRequests, words.T("visit.locked"))
 		return
 	}
@@ -80,6 +74,7 @@ func (h *Handler) unlock(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err == nil {
 		right, err = auth.Verify(auth.CleanAnswer(r.PostForm.Get("answer"), site.Gate.Exact), site.Gate.AnswerHash)
 		if err != nil {
+			giveBack() // the visitor did nothing wrong
 			slog.Error("could not check an answer", "site", site.ID, "error", err)
 			http.Error(w, words.T("visit.failed"), http.StatusInternalServerError)
 			return
@@ -91,8 +86,7 @@ func (h *Handler) unlock(w http.ResponseWriter, r *http.Request) {
 		h.gate(w, site, http.StatusForbidden, words.T("visit.wrong"))
 		return
 	}
-	h.perVisitor.GiveBack(visitor)
-	h.perSite.GiveBack(all)
+	giveBack()
 	h.countOpen(r, site.ID)
 	http.SetCookie(w, &http.Cookie{
 		Name: unlockCookie, Value: auth.Sign(site.UnlockKey, "site "+site.ID, time.Now().Add(unlockLife)),

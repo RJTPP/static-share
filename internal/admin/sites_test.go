@@ -459,3 +459,14 @@ func TestWaitingReplacementIsOlder(t *testing.T) {
 		t.Errorf("index.html = %s", got)
 	}
 }
+
+func TestNewRound(t *testing.T) {
+	b := loggedIn(t)
+	site := b.site("A").ID
+	before := b.stored(site)
+	b.says(b.ask("POST", "sites/"+site+"/new-round", ""), 200, `"site"`)
+	if after := b.stored(site); after.Round != before.Round+1 || !bytes.Equal(after.UnlockKey, before.UnlockKey) {
+		t.Errorf("round %d, then %d", before.Round, after.Round)
+	}
+	b.says(b.ask("POST", "sites/0123456789abcdef/new-round", ""), 404)
+}

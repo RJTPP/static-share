@@ -55,3 +55,17 @@ func TestOriginAsBrowsersWriteIt(t *testing.T) {
 		}
 	}
 }
+
+func TestGateTries(t *testing.T) {
+	for value, want := range map[string]int{"": 10, "3": 3, "0": 0, "-1": 0, "many": 0, "10001": 0} {
+		c, err := load(func(k string) string {
+			if k == "GATE_TRIES" {
+				return value
+			}
+			return ""
+		}, false)
+		if want == 0 && err == nil || want > 0 && (err != nil || c.GateTries != want || c.SiteTries != 100) {
+			t.Errorf("%q: %+v, %v", value, c, err)
+		}
+	}
+}

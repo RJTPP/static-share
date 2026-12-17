@@ -95,6 +95,7 @@ func (h *Handler) routes() {
 	on("PATCH /api/sites/{id}", h.changeSite)
 	on("DELETE /api/sites/{id}", h.deleteSite)
 	on("POST /api/sites/{id}/new-link", h.newLink)
+	on("POST /api/sites/{id}/new-round", h.newRound)
 	on("GET /api/sites/{id}/files", h.listFiles)
 	on("GET /api/sites/{id}/files/{path...}", h.readSiteFile)
 	on("POST /api/sites/{id}/files", h.replace)

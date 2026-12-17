@@ -183,11 +183,13 @@ Limits are kept in the client's memory and reset on restart, which is enough her
 
 | Limit | Value |
 |---|---|
-| Wrong answers per visitor address, per site | 10 in 15 minutes |
-| Wrong answers per site, all visitors | 100 in an hour |
+| Wrong answers per visitor address, per site | 10 in 15 minutes (`GATE_TRIES`) |
+| Wrong answers per site, all visitors | 100 in an hour (`GATE_SITE_TRIES`), then only one try per address in 15 minutes |
 | Answer checks running at once | 4 |
 
-Past a limit, the gate page asks the visitor to try later. Visitors who already unlocked the site are not affected. IPv6 visitors are grouped by `/64`.
+Past the first limit, the gate page asks that visitor to try later. **The second one never closes the site,** because then anyone could lock out everybody else on purpose: each address still gets one try, and a right answer does not use it up. IPv6 visitors are grouped by `/64`. During a flood, a whole `/48` also gets only as many tries as one address does otherwise.
+
+Visitors who already unlocked the site are not affected. The counts start again with a new password, answer or link, and when the owner chooses "Let everyone try again". Someone with very many addresses can still guess an easy answer, and a flood of requests can still make the gate slow.
 
 The visitor's address comes from `X-Forwarded-For` only when the request arrives from a proxy listed in `TRUST_PROXY`. Without that setting, everyone behind the proxy would look like one visitor, so the app logs a warning when it sees the header from an unlisted address.
 
@@ -687,6 +689,7 @@ The setup is in [compose.yaml](../compose.yaml), and [INSTALL.md](./INSTALL.md) 
 | `ADMIN_URL` | Admin | Address of the admin, or several separated by commas |
 | `TRUST_PROXY` | Both | Proxy addresses allowed to state the visitor's address |
 | `MAX_UPLOAD_MB` | Admin | Upload limit, default 95 |
+| `GATE_TRIES`, `GATE_SITE_TRIES` | Client | Limits for wrong answers (section 4.2) |
 | `LISTEN` | Both | Address and port inside the container, default `:8080` |
 | `DATA_DIR` | Both | The data folder, default `/data` |
 | `SHARE_URL` | Admin | Only for older installations: the first value of the share address |

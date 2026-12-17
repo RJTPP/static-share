@@ -33,7 +33,8 @@ type Site struct {
 	Version   string    `json:"version"`
 	Previous  string    `json:"previous,omitempty"` // the files before, kept for a while to go back to
 	Gate      *Gate     `json:"gate"`
-	UnlockKey []byte    `json:"unlockKey"` // signs unlock cookies; replaced to end them
+	UnlockKey []byte    `json:"unlockKey"`       // signs unlock cookies; replaced to end them
+	Round     int       `json:"round,omitempty"` // counts how often the owner let everyone try again
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }

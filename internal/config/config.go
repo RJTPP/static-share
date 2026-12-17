@@ -21,6 +21,8 @@ type Config struct {
 	Listen    string
 	Proxies   []netip.Prefix // proxies allowed to state the visitor's address
 	MaxUpload int64          // bytes
+	GateTries int            // wrong answers from one address before it has to wait
+	SiteTries int            // wrong answers on one site before each address gets only one
 	Version   string         // of the program, as the owner sees it
 }
 
@@ -47,6 +49,16 @@ func load(env func(string) string, admin bool) (*Config, error) {
 		c.Proxies = append(c.Proxies, p)
 	}
 	if !admin {
+		for _, s := range []struct {
+			name, fallback string
+			to             *int
+		}{{"GATE_TRIES", "10", &c.GateTries}, {"GATE_SITE_TRIES", "100", &c.SiteTries}} {
+			n, err := strconv.Atoi(or(s.name, s.fallback))
+			if err != nil || n < 1 || n > 10000 {
+				return nil, fmt.Errorf("%s must be a whole number from 1 to 10000", s.name)
+			}
+			*s.to = n
+		}
 		return c, nil
 	}
 

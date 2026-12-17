@@ -30,6 +30,8 @@ services:
     command: ["client"]
     environment:
       TRUST_PROXY: ${TRUST_PROXY:-}
+      GATE_TRIES: ${GATE_TRIES:-10}
+      GATE_SITE_TRIES: ${GATE_SITE_TRIES:-100}
     volumes:
       - type: volume
         source: data

@@ -291,6 +291,10 @@
     "questionNeeded": "Type a question.",
     "answerNeeded": "Type the answer.",
     "exact": "Capitals must match",
+    "lockedOut": "Someone locked out?",
+    "lockedOutText": "After too many wrong answers, people have to wait.",
+    "again": "Let everyone try again",
+    "againDone": "Everyone can try again",
     "answerAgain": "Type the answer again to change how capitals count.",
     "tooLong": "Use at most 200 characters for the password or answer."
   },
@@ -382,7 +386,6 @@
     "wrong": "That’s not it. Try again.",
     "lockedTitle": "Too many tries",
     "locked": "Try again in 15 minutes.",
-    "lockedAll": "There were a lot of tries. Wait an hour, then try again.",
     "gone": "This page isn’t available",
     "goneText": "Ask the sender for a new link.",
     "failed": "Something went wrong. Try again later."

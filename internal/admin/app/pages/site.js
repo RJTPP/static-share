@@ -185,8 +185,12 @@ actions.saveName = (button) => {
 
 dialogs.gate = (id) => ({
   title: t("gate.title"),
-  body: h`<div class="flush">${gateFields(find(id).gate)}</div>`,
+  body: h`<div class="flush">${gateFields(find(id).gate)}</div>${find(id).gate && h`<section class="split stack m"><div class="stack t"><h3>${t("gate.lockedOut")}</h3><p class="dim">${t("gate.lockedOutText")}</p></div><div><button class="btn soft" data-do="newRound" data-id="${id}">${t("gate.again")}</button></div></section>`}`,
   foot: h`${cancel()}<button class="btn" data-do="saveGate" data-id="${id}">${t("app.save")}</button>`,
+});
+actions.newRound = (button) => busy(button, async () => {
+  await change("POST", `sites/${button.dataset.id}/new-round`);
+  toast(t("gate.againDone"));
 });
 actions.saveGate = (button) => {
   const { id } = button.dataset;

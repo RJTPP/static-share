@@ -1,6 +1,7 @@
 package client
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -140,15 +141,101 @@ func TestGuessLimits(t *testing.T) {
 	if w := s.answer(site, "secret", "198.51.100.1"); w.Code != 303 {
 		t.Errorf("another visitor: %d", w.Code)
 	}
-	for s.h.perSite.Take(site.ID) { // as if many visitors had guessed
+}
+
+// TestNobodyLocksASite checks that many wrong answers, from many addresses, do not keep out a visitor
+// who knows the answer.
+func TestNobodyLocksASite(t *testing.T) {
+	s := newFixture(t)
+	site := s.site(example)
+	set := func(answer string) {
+		t.Helper()
+		if err := s.store.SetGate(site.ID, gateOf(t, store.PasswordPrompt, answer)); err != nil {
+			t.Fatal(err)
+		}
+		site, _ = s.store.Get(site.ID)
 	}
-	if w := s.answer(site, "secret", "198.51.100.1"); w.Code != 429 {
-		t.Errorf("after too many wrong answers on the site: %d", w.Code)
+	flood := func() {
+		for i := range 100 {
+			if _, ok := s.h.guesses.take(site, fmt.Sprint("198.18.0.", i)); !ok {
+				t.Fatalf("address %d got no try", i)
+			}
+		}
 	}
-	// A locked site must not record more visitors.
-	s.h.perSite.GiveBack(site.ID)
-	if w := s.answer(site, "secret", "198.51.100.1"); w.Code != 303 {
-		t.Errorf("after the limit passed: %d", w.Code)
+	code := func(answer, from string) int { return s.answer(site, answer, from).Code }
+
+	set("secret")
+	for range 99 {
+		s.h.guesses.take(site, "198.18.1.1") // only its first 10 count
+	}
+	if a, b := code("wrong", "192.0.2.9"), code("wrong", "192.0.2.9"); a != 403 || b != 403 {
+		t.Errorf("strict before there were 100 wrong answers: %d, %d", a, b)
+	}
+	before := s.answer(site, "secret", "203.0.113.1")
+	flood()
+	for range 3 { // a right answer does not use up the one try
+		if got := code("secret", "192.0.2.1"); got != 303 {
+			t.Errorf("right answer during a flood: %d", got)
+		}
+	}
+	if a, b, c := code("wrong", "192.0.2.2"), code("secret", "192.0.2.2"), code("secret", "192.0.2.3"); a != 403 || b != 429 || c != 303 {
+		t.Errorf("one wrong answer during a flood: %d, then %d; another address: %d", a, b, c)
+	}
+
+	// The owner lets everyone try again. Those who were in stay in.
+	if err := s.store.NewRound(site.ID); err != nil {
+		t.Fatal(err)
+	}
+	site, _ = s.store.Get(site.ID)
+	if a, b := code("wrong", "192.0.2.2"), code("secret", "192.0.2.2"); a != 403 || b != 303 {
+		t.Errorf("in a new round: %d, %d", a, b)
+	}
+	if got := s.open("/s/"+site.Token+"/", before); got != 200 {
+		t.Errorf("who was in is out: %d", got)
+	}
+
+	// So does a new password.
+	flood()
+	code("wrong", "192.0.2.4")
+	set("other")
+	if a, b := code("wrong", "192.0.2.4"), code("other", "192.0.2.4"); a != 403 || b != 303 {
+		t.Errorf("after a new password: %d, %d", a, b)
+	}
+}
+
+// TestBrokenGate checks that a fault of the app does not cost a visitor a try.
+func TestBrokenGate(t *testing.T) {
+	s := newFixture(t)
+	site := s.site(example)
+	if err := s.store.SetGate(site.ID, &store.Gate{Prompt: "Where?", AnswerHash: "damaged"}); err != nil {
+		t.Fatal(err)
+	}
+	for range 12 {
+		if w := s.answer(site, "here", "192.0.2.1"); w.Code != 500 {
+			t.Fatalf("got %d", w.Code)
+		}
+	}
+}
+
+// TestNetworksInAFlood checks that a large IPv6 network does not get a try for each of its addresses.
+func TestNetworksInAFlood(t *testing.T) {
+	g := newGuesses(3, 5)
+	site := &store.Site{ID: "a"}
+	for i := range 5 {
+		if _, ok := g.take(site, fmt.Sprint("192.0.2.", i)); !ok {
+			t.Fatal("stopped too early")
+		}
+	}
+	for i := range 6 {
+		if _, ok := g.take(site, fmt.Sprintf("2001:db8:1:%d::/64", i)); ok != (i < 3) {
+			t.Errorf("address %d of the network: %v", i, ok)
+		}
+	}
+	if _, ok := g.take(site, "2001:db8:2:1::/64"); !ok {
+		t.Error("another network has to wait")
+	}
+	if _, ok := g.take(&store.Site{ID: "b"}, "192.0.2.1"); !ok {
+		t.Error("another site is affected")
 	}
 }
 

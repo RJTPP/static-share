@@ -77,7 +77,7 @@ If your proxy runs in Docker, put it on the same Docker network, forward to `cli
 - put the visitor's address in `X-Forwarded-For`, replacing anything the visitor sent. Caddy does this by itself. In nginx, use `proxy_set_header X-Forwarded-For $remote_addr;`
 - not cache the visitor hostname on its own
 
-Set `TRUST_PROXY` to the exact address your proxy connects from, if you can. If it is missing, all visitors share one guess limit, and the app's log says so. If it is too wide, someone inside that range could get around the limit.
+Set `TRUST_PROXY` to the exact address your proxy connects from, if you can. If it is missing, all visitors share one guess limit, so one of them can make all the others wait, and the app's log says so. If it is too wide, someone inside that range could get around the limit.
 
 ### Keep the owner's pages off the internet
 

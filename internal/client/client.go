@@ -2,6 +2,7 @@
 package client
 
 import (
+	"cmp"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -10,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"static-share/internal/auth"
 	"static-share/internal/config"
 	"static-share/internal/opens"
 	"static-share/internal/store"
@@ -19,18 +19,17 @@ import (
 
 // Handler answers requests from visitors.
 type Handler struct {
-	cfg        *config.Config
-	sites      *store.Reader
-	opens      *opens.Recorder // nil when nothing is counted
-	perVisitor *auth.Limiter   // wrong answers by one visitor on one site
-	perSite    *auth.Limiter   // wrong answers on one site
+	cfg     *config.Config
+	sites   *store.Reader
+	opens   *opens.Recorder // nil when nothing is counted
+	guesses guesses
 }
 
 // New makes the visitor side of the app.
 func New(cfg *config.Config, sites *store.Reader, counts *opens.Recorder) *Handler {
 	return &Handler{
 		cfg: cfg, sites: sites, opens: counts,
-		perVisitor: auth.NewLimiter(10, 15*time.Minute), perSite: auth.NewLimiter(100, time.Hour),
+		guesses: newGuesses(cmp.Or(cfg.GateTries, 10), cmp.Or(cfg.SiteTries, 100)),
 	}
 }
 
