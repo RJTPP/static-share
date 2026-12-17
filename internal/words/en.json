@@ -510,7 +510,7 @@
     },
     "tooMany": "There is room for {n} at most.",
     "needed": "This is required.",
-    "needOne": "Add at least one {what} of your own.",
+    "needOne": "Add at least one {what}.",
     "tooLong": "These answers are too long to keep.",
     "calendar": "Adds it to the guest’s calendar",
     "message": "Opens a message: “{text}”",

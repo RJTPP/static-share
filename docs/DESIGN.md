@@ -472,7 +472,7 @@ A folder, or a ZIP of one:
 | `style.css` | Its style |
 | `page.js` | Optional: a script of its own |
 | other text files | Optional: filled with answers too, such as a calendar entry |
-| pictures | Optional: shown only in the app, as examples |
+| pictures | Optional: examples for the photo questions |
 
 A question has a type: `text`, `long`, `date`, `time`, `list`, `choice`, `photo`, `place`, `phone`, `url`, `email`, or `rows` for a list of things that each have several parts.
 
@@ -483,7 +483,7 @@ The page uses a very small language: `{{name}}` is an answer, `{{#name}}...{{/na
 - **The browser makes the page,** with one small renderer. The preview and the published site therefore cannot differ. The finished files go through the same check and publishing as an upload.
 - Photos are made smaller in the browser first, which also removes where they were taken.
 - What the owner typed for a new site is kept in the browser until it is published, photos too. The page says when a browser cannot keep it, and then asks before the owner leaves. "Start over" goes back to the example.
-- Example pictures are drawings, and are marked as examples. They are only for the preview and are never published.
+- Example pictures are drawings, and are marked as examples while editing. **What the preview shows is what gets published:** a site gets its own copy of each example that the owner leaves in, under `photos/example/`. The first own photo in a list clears the examples from it.
 - Each site made from a template keeps **its own copy of that template** and the answers, in `data/admin/made/`. Changing or deleting the template never touches the site, and its answers can always be edited. They are stored before that version goes live and belong to it, so "Undo" also brings back the answers from before, and uploading other files turns it into an ordinary site.
 - If the site got other files while its answers were open, the owner is asked before those are replaced.
 

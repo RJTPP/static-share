@@ -4,10 +4,10 @@
 import { $, $$, fill, h } from "../html.js";
 import { icon } from "../icons.js";
 import { t } from "../words.js";
-import { call, file as fetchFile, keep, part, site as find } from "../api.js";
+import { call, file as fetchFile, keep, part, Problem, site as find } from "../api.js";
 import { actions, busy, closeDialog, dialogs, field, forms, heading, hold, inputs, message, openDialog, refuse, shell, toast } from "../ui.js";
 import { leaving, route } from "../route.js";
-import { canvas, example, examples, isExample, loadTemplates, repaint, scriptOf, styleOf, template } from "../templates.js";
+import { canvas, example, examples, fromApp, isExample, loadTemplates, publishedName, repaint, scriptOf, styleOf, template, typeOf } from "../templates.js";
 import { questionsOf, render, rowsOf } from "../render.js";
 import { drop, save, saved } from "../db.js";
 import { newName, shrink } from "../photo.js";
@@ -33,6 +33,7 @@ const tag = (path) => isExample(path) && h`<span class="chip example">${t("fill.
 function rows(q) {
   const list = open.answers[q.key];
   const what = q.item.toLowerCase();
+  const photo = q.cols.find((c) => c.type === "photo")?.key;
   const at = (i) => h`data-key="${q.key}" data-at="${i}"`;
   const tool = (action, name, i, label, off) => h`<button type="button" class="ib" data-do="${action}" ${at(i)} aria-label="${t(label, { what, n: i + 1 })}" ${off && "disabled"}>${icon(name)}</button>`;
   const one = (row, i) => {
@@ -42,12 +43,12 @@ function rows(q) {
       return c.type === "list" || c.type === "long" ? h`<textarea class="in" ${common}>${`\n${row[c.key] || ""}`}</textarea>`
         : h`<input class="in" ${/url|email/.test(c.type) && h`autocapitalize="none" spellcheck="false" inputmode="${c.type}"`} ${common} value="${row[c.key] || ""}">`;
     });
-    return q.photos ? h`<div class="one2 pic"><div class="holds">${picture(row.src)}${tag(row.src)}</div><div class="cells">${cells}${tools}</div></div>`
+    return q.photos ? h`<div class="one2 pic"><div class="holds">${picture(row[photo])}${tag(row[photo])}</div><div class="cells">${cells}${tools}</div></div>`
       : h`<div class="one2"><div class="rh">${q.item} ${i + 1}${tools}</div><div class="cells">${cells}</div></div>`;
   };
   const add = q.photos ? h`<label class="btn soft filebtn">${t("fill.addMany", { what })}<input type="file" multiple accept="image/*" data-in="rowPhotos" data-key="${q.key}" aria-label="${t("fill.addMany", { what })}"></label>`
     : h`<button type="button" class="btn soft" data-do="rowAdd" data-key="${q.key}">${t("fill.addOne", { what })}</button>`;
-  return h`<div class="rows2" id="q-${q.key}" tabindex="-1">${list.map(one)}${list.length < q.max && add}</div>`;
+  return h`<div class="rows2" id="q-${q.key}" tabindex="-1">${list.map(one)}${list.filter((row) => !isExample(row[photo])).length < q.max && add}</div>`;
 }
 
 const shapes = { date: "date", time: "time", phone: "tel", email: "email", url: "url" };
@@ -80,7 +81,7 @@ async function showPictures() {
   for (const image of $$("[data-picture]")) {
     const path = image.dataset.picture;
     delete image.dataset.picture;
-    const blob = isExample(path) ? await example(path) : open?.pictures.get(path);
+    const blob = fromApp(path) ? await example(path) : open?.pictures.get(path);
     if (blob) image.src = addressOf(path, blob);
   }
 }
@@ -158,7 +159,7 @@ export async function answersPage(id) {
   const { pictures } = open;
   await Promise.all(photosIn(one, answers).map(async (path) => {
     try {
-      pictures.set(path, await fetchFile(id, path, /png$/.test(path) ? "image/png" : "image/jpeg"));
+      pictures.set(path, await fetchFile(id, path, typeOf(path)));
     } catch (problem) {
       if (problem.status !== 404) throw problem; // without its photos the site must not be published again
     }
@@ -178,9 +179,20 @@ function end() {
   open = null;
 }
 
-const photosIn = (one, answers) => questionsOf(one).flatMap((q) => (q.type === "photo" ? [answers[q.key]]
-  : q.type === "rows" ? (answers[q.key] || []).flatMap((row) => q.cols.filter((c) => c.type === "photo").map((c) => row[c.key])) : []))
-  .filter((path) => path && !isExample(path));
+// eachPhoto calls back with the place of each picture: the object that holds its name, and the key.
+function eachPhoto(one, answers, then) {
+  for (const q of questionsOf(one)) {
+    if (q.type === "photo" && answers[q.key]) then(answers, q.key);
+    if (q.type !== "rows") continue;
+    for (const c of q.cols.filter((col) => col.type === "photo")) for (const row of answers[q.key] || []) if (row[c.key]) then(row, c.key);
+  }
+}
+// photosIn lists the pictures that belong to this site, so not those that the app still has.
+function photosIn(one, answers) {
+  const all = new Set();
+  eachPhoto(one, answers, (at, key) => { if (!fromApp(at[key])) all.add(at[key]); });
+  return [...all];
+}
 
 /* keeping what was typed */
 
@@ -338,17 +350,25 @@ actions.dropPhoto = (button) => {
 
 /* publishing */
 
-// own returns the answers without the example pictures, which are never published.
-function own() {
+const noAnswer = () => new Problem(0, { error: t("error.noAnswer") });
+
+// whole returns the answers and all their pictures. The site gets its own copy of the examples that
+// the owner left in, so it looks like the preview.
+async function whole() {
   const answers = structuredClone(open.answers);
-  for (const q of questionsOf(open.template)) {
-    if (q.type === "photo" && isExample(answers[q.key])) answers[q.key] = "";
-    if (q.type === "rows") {
-      const photos = q.cols.filter((c) => c.type === "photo");
-      answers[q.key] = (answers[q.key] || []).filter((row) => !photos.some((c) => isExample(row[c.key])));
-    }
+  const pictures = new Map(open.pictures);
+  const taken = new Set();
+  eachPhoto(open.template, answers, (at, key) => {
+    if (!fromApp(at[key])) return;
+    taken.add(at[key]);
+    at[key] = publishedName(at[key]);
+  });
+  for (const path of taken) {
+    const blob = await example(path);
+    if (!blob) throw noAnswer(); // never publish a page without its picture
+    pictures.set(publishedName(path), blob);
   }
-  return answers;
+  return { answers, pictures };
 }
 
 // missing points out the first question that needs an answer.
@@ -370,15 +390,15 @@ function missing(answers) {
 }
 
 // files are what the site consists of.
-async function files(answers) {
-  const { template: one, style, pictures } = open;
+async function files(answers, pictures) {
+  const { template: one, style } = open;
   const css = styleOf(one);
   const js = scriptOf(one);
   const page = render(one.page, one, answers, style);
   const all = [["index.html", page], ["style.css", css]];
   if (js && page.includes("page.js")) all.push(["page.js", js]);
   for (const [name, text] of Object.entries(one.extra || {})) if (page.includes(name)) all.push([name, render(text, one, answers, style)]);
-  if (css.includes("font.woff2")) all.push(["font.woff2", await (await fetch("/_static-share/font.woff2")).blob()]);
+  if (css.includes("font.woff2")) all.push(["font.woff2", await fetch("/_static-share/font.woff2").then((r) => r.blob()).catch(() => { throw noAnswer(); })]);
   for (const path of photosIn(one, answers)) if (pictures.has(path)) all.push([path, pictures.get(path)]);
   return all;
 }
@@ -410,11 +430,11 @@ function problemFound({ kind, link }) {
 // send makes the files and gives them to the server, where they wait.
 async function send() {
   forgetDraft();
-  const answers = own();
+  const { answers, pictures } = await whole();
   const { site, template: one, style, version } = open;
   const { id } = await call("POST", "drafts", site ? { site: site.id, empty: true, version } : {});
   sent = id;
-  for (const [name, body] of await files(answers)) await call("PUT", `drafts/${id}/files/${part(name)}`, body instanceof Blob ? body : new Blob([body]));
+  for (const [name, body] of await files(answers, pictures)) await call("PUT", `drafts/${id}/files/${part(name)}`, body instanceof Blob ? body : new Blob([body]));
   await call("PUT", `drafts/${id}/made`, { template: one, answers, style });
 }
 
@@ -438,7 +458,7 @@ async function done() {
 }
 
 forms.fill = (form, button) => {
-  if (missing(own())) return undefined;
+  if (missing(open.answers)) return undefined;
   return busy(button, async () => {
     hold(true);
     await send();

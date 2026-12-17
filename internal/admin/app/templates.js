@@ -47,9 +47,13 @@ export function examples(one) {
   return answers;
 }
 
-// Example pictures are never published. Those of the app are drawings named samples/..., and those of
-// an own template are called example/<id>/...
-export const isExample = (path) => typeof path === "string" && /^(samples|example)\//.test(path);
+// Example pictures come from the app until they are published. Its drawings are named samples/..., and
+// the pictures of an own template example/<id>/... A site gets its own copy of those that the owner
+// leaves in, in photos/example/, so they are still known as examples when the answers are changed.
+export const fromApp = (path) => typeof path === "string" && /^(samples|example)\//.test(path);
+export const isExample = (path) => fromApp(path) || typeof path === "string" && path.startsWith("photos/example/");
+// The names in an own template can hold anything, and some signs mean something in an address.
+export const publishedName = (path) => `photos/example/${path.replace(/^example\/\w+\//, "").replace(/[^\p{L}\p{M}\p{N}./-]/gu, (sign) => `_${sign.codePointAt(0).toString(16)}_`)}`;
 const kinds = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif" };
 const drawings = new Set(); // the names of the app's own ones, from the server
 const known = new Map();
@@ -61,11 +65,16 @@ function source(path) {
   const [, id, name] = /^example\/(\w+)\/(.+)$/.exec(path) || [];
   return id && template(id)?.pictures?.includes(name) ? `/api/templates/${id}/pictures/${part(name)}` : null;
 }
+export const typeOf = (path) => kinds[path.split(".").pop().toLowerCase()];
 export function example(path) {
-  const type = kinds[path.split(".").pop().toLowerCase()];
+  const type = typeOf(path);
   const from = type && source(path);
   if (!from) return null;
-  if (!known.has(path)) known.set(path, fetch(from).then((r) => (r.ok ? r.blob() : null)).then((blob) => blob && new Blob([blob], { type })));
+  if (!known.has(path)) {
+    const loading = fetch(from).then((r) => (r.ok ? r.blob() : null), () => null).then((blob) => blob && new Blob([blob], { type }));
+    loading.then((blob) => { if (!blob) known.delete(path); }); // the next one asks again
+    known.set(path, loading);
+  }
   return known.get(path);
 }
 
@@ -113,7 +122,7 @@ async function paint(frame) {
   const send = [];
   for (const [, path] of page.matchAll(/<img[^>]*\bsrc="([^"]+)"/g)) {
     if (known.has(path)) continue;
-    const blob = isExample(path) ? await example(path) : pictures.get(path);
+    const blob = fromApp(path) ? await example(path) : pictures.get(path);
     if (!blob) continue;
     known.add(path);
     send.push([path, blob]);

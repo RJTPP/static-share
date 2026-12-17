@@ -54,7 +54,7 @@ Use **Publish anyway** only if you understand the remaining warnings. To check a
 
 1. Choose **New site → Use a template**. For the weekend example, choose **Trip**.
 2. Pick a design, fill in the dates and add the plans for each day. Check both **Phone** and **Computer** previews.
-3. Add your own photos wherever you see an example picture. The drawings marked **Example** appear only in the preview.
+3. Add your own photos wherever you see an example picture. Your first own photo clears the examples from a list. Drawings you leave in are published with the site. The **Example** mark shows only while you edit.
 4. Choose **Next**, give the site a name, set the link and access options, then choose **Publish**.
 
 If the page says the draft was saved, return in the same browser on the same device to continue. If it says it can’t save the draft, keep the tab open until you finish. **Start over** restores the example.
@@ -74,7 +74,7 @@ Open **Sites** and select the site by name. You can also copy its link directly 
 
 ### Choose who can open it
 
-Under **Who can open it**, choose **Anyone with the link**, **With a password** or **With a question**. A password must match exactly, capitals too. For a question, visitors see the prompt and type the answer. “Rome” and “rome” are both right, unless you turn on **Capitals must match**. Spaces before and after never matter. Keep a copy of the password or answer. You can replace it later, but you can’t read it back.
+Under **Who can open it**, choose **Anyone with the link**, **With a password** or **With a question**. A password must match exactly, capitals too. One that you set before version 0.2.0 ignores capitals until you set it again. For a question, visitors see the prompt and type the answer. “Rome” and “rome” are both right, unless you turn on **Capitals must match**. Extra spaces never matter. Keep a copy of the password or answer. You can replace it later, but you can’t read it back.
 
 These options keep casual visitors out. Keep sensitive files elsewhere.
 
