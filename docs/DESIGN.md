@@ -490,6 +490,7 @@ The page uses a very small language: `{{name}}` is an answer, `{{#name}}...{{/na
 ### 7.3 The owner's own
 
 - Upload a ZIP, start from a simple page in the editor, or copy any template. Below the upload box, one line says to add only templates from people the owner trusts, because they can run their own code.
+- "Help" in the editor opens at the part that is being written, and shows each piece of the format with an example to copy. A test puts all of those examples into one template and checks it.
 - "Copy instructions" gives text for any AI assistant that explains the format above.
 - The name is only a label. A template is known by its id, and two can have the same name.
 - The editor has three parts: page, style and questions. A mistake is named with its line, the preview keeps the last version that worked, and saving waits until it is fixed.

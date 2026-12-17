@@ -106,6 +106,6 @@ A site ZIP publishes finished pages. A template ZIP adds a reusable form to **Te
 
 - **Adapt a built-in design.** Under **Templates**, open its menu and choose **Make a copy**. The copy opens in the editor. You can find it again under **Yours**. Existing sites keep their own template and answers.
 - **Import a ZIP.** Choose **Templates → Add template** and select the template ZIP (up to 20 MB). It should contain `template.json`, `index.html` and `style.css`. To see a working example, choose **Download** from a template’s menu.
-- **Write your own.** Choose **Add template → Open editor**. **Questions** defines the form, **Page** places the answers in HTML and **Style** controls appearance. For example, a question with the key `title` can appear as `<h1>{{title}}</h1>`. Check the preview and save. **Copy instructions** gives you the format to share with an AI assistant.
+- **Write your own.** Choose **Add template → Open editor**. **Questions** defines the form, **Page** places the answers in HTML and **Style** controls appearance. For example, a question with the key `title` can appear as `<h1>{{title}}</h1>`. Check the preview and save. **Help** next to the three parts shows examples that you can copy. **Copy instructions** gives you the format to share with an AI assistant.
 
 See the [template format](./DESIGN.md#71-what-a-template-is) for question types and optional files.

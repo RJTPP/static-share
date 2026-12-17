@@ -4,12 +4,15 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
 	"static-share/internal/templates"
+	"static-share/internal/words"
 )
 
 const (
@@ -245,4 +248,62 @@ func TestLargeTemplate(t *testing.T) {
 	body, _ := json.Marshal(map[string]any{"name": "Large", "page": long, "css": long[:len(long)-100], "styles": [][2]string{{"a", "A"}}, "groups": json.RawMessage(`[{"name":"B","questions":[{"key":"t","type":"text"}]}]`)})
 	b.says(b.ask("PUT", "templates/"+id, string(body)), 200)
 	b.says(b.form("templates/upload", "file", "a.zip", cardZip(t, cardInfo, file{name: "page.js", text: long}, file{name: "more.txt", text: long}, file{name: "third.txt", text: long})), 422, "too long")
+}
+
+// TestHelpExamples puts every example from the help of the editor into one template, so the help
+// cannot show something that does not work.
+func TestHelpExamples(t *testing.T) {
+	file, err := assets.ReadFile("app/snippets.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, text, _ := strings.Cut(string(file), "\nexport default")
+	var help map[string]map[string]string
+	if err := json.Unmarshal([]byte(strings.TrimSuffix(strings.TrimSpace(text), ";")), &help); err != nil {
+		t.Fatal(err)
+	}
+	for part, examples := range help {
+		for name := range examples {
+			if !words.Has("help."+name) || !words.Has("help."+part) {
+				t.Errorf("no words for %s in %s", name, part)
+			}
+		}
+	}
+	for kind := range questionTypes {
+		if !words.Has("kinds." + kind) {
+			t.Errorf("the help does not explain %s", kind)
+		}
+	}
+
+	q := help["questions"]
+	groups := `[{"name":"All","questions":[` + strings.Join([]string{q["question"], q["choice"], q["parts"], q["asked"],
+		`{"key":"photo","type":"photo"},{"key":"text","type":"long"},{"key":"steps","type":"list"}`}, ",") + `]},` + q["group"] + `]`
+	var page, css strings.Builder
+	for _, code := range help["page"] {
+		page.WriteString(code)
+	}
+	for _, code := range help["style"] {
+		css.WriteString(code)
+	}
+	body := func(page string) string {
+		p, _ := json.Marshal(page)
+		c, _ := json.Marshal(css.String())
+		return fmt.Sprintf(`{"name":"Help","page":%s,"css":%s,%s,"groups":%s}`, p, c, q["designs"], groups)
+	}
+	b := loggedIn(t)
+	b.says(b.ask("POST", "templates", body(page.String())), 200)
+	if strings.Count(css.String(), "{") != strings.Count(css.String(), "}") {
+		t.Error("a style is not closed")
+	}
+
+	// Every name in the page is the key of a question, or belongs to the list around it.
+	known := map[string]bool{"line": true}
+	for _, m := range regexp.MustCompile(`"key": ?"(\w+)"`).FindAllStringSubmatch(groups, -1) {
+		known[m[1]] = true
+	}
+	for _, m := range regexp.MustCompile(`\{\{[#^/]?(\w+)`).FindAllStringSubmatch(page.String(), -1) {
+		if !known[m[1]] {
+			t.Errorf("no question for %s", m[1])
+		}
+	}
 }

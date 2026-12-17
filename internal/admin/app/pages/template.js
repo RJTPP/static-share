@@ -8,11 +8,12 @@ import { call } from "../api.js";
 import { codeBox, colour, point } from "../code.js";
 import { mistakeIn, readQuestions } from "../mistakes.js";
 import { render } from "../render.js";
-import { actions, busy, field, forms, heading, hold, inputs, message, refuse, shell, toast } from "../ui.js";
+import { actions, busy, field, forms, heading, hold, inputs, message, openDialog, refuse, shell, toast } from "../ui.js";
 import { leaving, route } from "../route.js";
 import { canvas, examples, loadTemplates, repaint, template } from "../templates.js";
 import { deviceSizes } from "./editor.js";
 import { attempt } from "./site.js";
+import "./help.js";
 
 const files = { page: "template", style: "css", questions: "json" }; // and the language of each
 
@@ -122,7 +123,7 @@ export async function templatePage(id) {
   return shell(h`<form class="compose ed" data-tab="${tab}" data-form="template" novalidate>${tabs()}
 <div class="edit stack l"><div class="stack t">${heading(t(fresh ? "template.new" : "template.editTitle"))}${!fresh && h`<p class="dim">${t("template.hint")}</p>`}</div>
 <section class="panel pad stack">${field("template-name", t("name.title"), { value: open.name, max: 60, more: h`data-in="templateName"` })}${field("template-about", t("template.about"), { value: open.about, max: 80, optional: true, more: h`data-in="templateAbout"` })}</section>
-<section class="panel pad stack m"><div class="seg" role="group" aria-label="${t("template.file")}">${Object.keys(files).map((name) => h`<button type="button" data-do="templateFile" data-value="${name}" aria-pressed="${String(open.file === name)}">${t(`template.${name}`)}</button>`)}</div><div id="codebox">${box()}</div></section>
+<section class="panel pad stack m"><div class="row t parts"><div class="seg grow" role="group" aria-label="${t("template.file")}">${Object.keys(files).map((name) => h`<button type="button" data-do="templateFile" data-value="${name}" aria-pressed="${String(open.file === name)}">${t(`template.${name}`)}</button>`)}</div><button type="button" class="btn soft" data-do="templateHelp" aria-label="${t("help.title")}"><span class="hw">${t("help.button")}</span><span class="hq" aria-hidden="true">?</span></button></div><div id="codebox">${box()}</div></section>
 ${!fresh && h`<div class="row wrap"><a class="btn soft" href="/api/templates/${id}/download" download>${icon("download")}${t("template.download")}</a><label class="btn soft filebtn">${icon("upload")}${t("template.newVersion")}<input type="file" accept=".zip" data-in="templateVersion" aria-label="${t("template.newVersion")}"></label></div>`}</div>
 <div class="view" id="view">${view()}</div>
 <div class="foot"><p class="why" id="edit-problem" role="status"></p><a class="btn bare" href="/templates">${t("app.cancel")}</a><button class="btn">${t("app.save")}</button></div></form>`, { back: ["/templates", t("templates.title")] });
@@ -170,6 +171,7 @@ actions.templateFile = (button) => {
   showFile(button.dataset.value);
   say(check());
 };
+actions.templateHelp = () => openDialog("templateHelp", open.file);
 actions.templateDesign = (button) => {
   open.design = button.dataset.value;
   fill($("#designs"), designs());

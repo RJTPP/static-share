@@ -1946,3 +1946,20 @@ summary.line.top-line { grid-template-columns: 1fr auto; }
 }
 .row.center { justify-content: center; }
 #qr-code { display: grid; }
+
+/* the help of the template editor */
+.parts .hq { display: none; }
+.snippet { --k: var(--main); --s: #962f57; --n: #6a3fa8; display: flex; align-items: center; gap: 4px; padding: 2px 2px 2px 14px; background: var(--field); border-radius: var(--r-s); }
+:root[data-mode=dark] .snippet { --s: #f3aac6; --n: #cdb8ff; }
+.snippet code { flex: 1; padding: 10px 0; background: none; font: 500 13.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.snippet i { font-style: normal; }
+#help dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; align-items: baseline; }
+#help dt code { padding: 0; background: none; color: var(--main); }
+#help dd { color: var(--dim); }
+@container app (max-width:519px) {
+  .parts .btn { width: 48px; padding: 0; }
+  .parts .hw { display: none; }
+  .parts .hq { display: inline; }
+  .parts .seg { gap: 0; }
+  .parts .seg button { flex: auto; padding: 0 4px; }
+}
