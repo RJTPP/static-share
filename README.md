@@ -1,6 +1,16 @@
-<p align="center"><img src="./internal/admin/app/icons/icon.svg" width="88" alt=""></p>
-<h1 align="center">StaticShare</h1>
-<p align="center"><strong>Share a website as easily as a file.</strong></p>
+<p align="center">
+  <img src="docs/images/readme-icon.svg" width="88" align="absmiddle" alt="">&nbsp;&nbsp;<picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/title-dark.svg">
+    <img src="docs/images/title-light.svg" width="176" align="absmiddle" alt="StaticShare">
+  </picture>
+</p>
+
+<p align="center">
+  <strong>Share a website as easily as a file.</strong>
+</p>
+
+<div align="center"><img src="docs/images/divider.svg" width="90%" height="1" align="top" alt=""></div>
+
 <p align="center"><a href="#try-it-locally">Try it locally</a> &nbsp; · &nbsp; <a href="./docs/INSTALL.md">Install</a> &nbsp; · &nbsp; <a href="./docs/DESIGN.md">How it works</a></p>
 
 StaticShare is a lightweight, self-hosted app for sharing small static websites. Upload an HTML file or a ZIP, then send someone a link. Once you’ve set up the server, you can publish every new site from your browser.
