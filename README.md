@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/images/readme-icon.svg" width="88" align="absmiddle" alt=""> StaticShare</h1>
+<h1 align="center"><img src="docs/images/readme-icon.svg" width="88" align="absmiddle" alt="">&ensp;&thinsp;StaticShare</h1>
 <p align="center"><strong>Share a website as easily as a file.</strong></p>
 <p align="center"><a href="#try-it-locally">Try it locally</a> &nbsp; · &nbsp; <a href="./docs/INSTALL.md">Install</a> &nbsp; · &nbsp; <a href="./docs/DESIGN.md">How it works</a></p>
 
